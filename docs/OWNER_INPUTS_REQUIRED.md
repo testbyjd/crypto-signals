@@ -61,3 +61,16 @@ CI copies these placeholders only to compile release APKs/AABs; they do not deli
 - historical signal records
 
 Old signal records must not be imported into the rebuilt performance metric unless they contain trustworthy immutable publication and outcome evidence.
+
+## Release-readiness guard
+
+The public legal pages still render owner placeholders (`[LEGAL ENTITY]`,
+`[PRIVACY EMAIL]`, `[SUPPORT EMAIL]`, `[PUBLIC WEBSITE]`, `[PUBLISH DATE]`).
+Submitting with these in place would reproduce the exact "invalid privacy
+policy" removal, so this is enforced rather than trusted to a checklist:
+
+1. Replace every placeholder in `docs/legal/` and the published pages.
+2. Set `LEGAL_RELEASE_READY=true` in the production environment.
+3. `LegalPagesReleaseReadinessTest` then asserts no placeholder survives on
+   `/legal/privacy`, `/legal/risk` and `/legal/support`. Until the flag is set
+   those assertions skip, so they cannot pass silently while unfilled.

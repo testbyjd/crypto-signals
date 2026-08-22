@@ -1,5 +1,7 @@
 @extends('layouts.public')
 
+@section('title', 'Signal')
+
 @section('content')
     <div class="card">
         <div class="badge">{{ $signal->status->value }}</div>

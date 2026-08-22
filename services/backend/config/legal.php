@@ -28,4 +28,12 @@ return [
     */
     'installation_inactivity_days' => (int) env('INSTALLATION_INACTIVITY_DAYS', 90),
     'log_retention_days' => (int) env('LOG_RETENTION_DAYS', 30),
+
+    /*
+     * Flip to true (LEGAL_RELEASE_READY=true) only once every owner placeholder
+     * in the legal documents has been replaced. It arms the release-readiness
+     * assertions in LegalPagesReleaseReadinessTest, which otherwise skip.
+     */
+    'release_ready' => env('LEGAL_RELEASE_READY', false),
+
 ];

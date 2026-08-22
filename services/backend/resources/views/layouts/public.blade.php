@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ config('app.name') }}</title>
+    <title>@yield('title', 'Crypto Signals') · Crypto Signals</title>
     <style>
         :root { color-scheme: dark; }
         body { font-family: system-ui, sans-serif; margin: 0; background: #0b0f17; color: #e8edf5; line-height: 1.5; }

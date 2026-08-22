@@ -1,5 +1,7 @@
 @extends('layouts.public')
 
+@section('title', 'Support')
+
 @section('content')
     <div class="card">
         <h1>Support and contact</h1>

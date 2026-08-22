@@ -1,5 +1,7 @@
 @extends('layouts.public')
 
+@section('title', 'Privacy Policy')
+
 @section('content')
     <div class="card">
         <h1>Privacy Policy</h1>

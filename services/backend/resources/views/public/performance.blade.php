@@ -1,5 +1,7 @@
 @extends('layouts.public')
 
+@section('title', 'Performance')
+
 @section('content')
     <div class="card">
         <h1>Performance (30 days)</h1>

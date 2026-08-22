@@ -1,5 +1,7 @@
 @extends('layouts.public')
 
+@section('title', 'Risk Disclosure')
+
 @section('content')
     <div class="card">
         <h1>Risk Disclosure and Informational-Use Notice</h1>
