@@ -30,17 +30,32 @@ class AppShell extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: CenteredShell(child: navigationShell),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: navigationShell.goBranch,
-        destinations: [
-          for (final tab in tabs)
-            NavigationDestination(
-              icon: Icon(tab.icon),
-              selectedIcon: Icon(tab.selectedIcon),
-              label: tab.label,
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          border: Border(top: BorderSide(color: AppColors.border)),
+          boxShadow: [
+            BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, -8)),
+          ],
+        ),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 70,
+            child: Row(
+              children: [
+                for (var index = 0; index < tabs.length; index++)
+                  Expanded(
+                    child: _NavigationItem(
+                      tab: tabs[index],
+                      selected: navigationShell.currentIndex == index,
+                      onTap: () => navigationShell.goBranch(index),
+                    ),
+                  ),
+              ],
             ),
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -73,6 +88,69 @@ class _NavTab {
   final String label;
   final IconData icon;
   final IconData selectedIcon;
+}
+
+class _NavigationItem extends StatelessWidget {
+  const _NavigationItem({
+    required this.tab,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _NavTab tab;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: tab.label,
+      child: InkWell(
+        onTap: onTap,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (selected)
+              const Positioned(
+                top: 0,
+                left: 13,
+                right: 13,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: AppGradients.brand,
+                    borderRadius: BorderRadius.vertical(bottom: Radius.circular(3)),
+                  ),
+                  child: SizedBox(height: 3),
+                ),
+              ),
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  selected ? tab.selectedIcon : tab.icon,
+                  color: selected ? AppColors.brandTealBright : AppColors.textMuted,
+                  size: 24,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  tab.label.toUpperCase(),
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: selected ? AppColors.textPrimary : AppColors.textMuted,
+                    fontSize: 8.5,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    letterSpacing: 0.35,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _RouterRefresh extends ChangeNotifier {

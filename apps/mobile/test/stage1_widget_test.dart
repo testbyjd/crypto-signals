@@ -106,9 +106,15 @@ void main() {
   group('Accessibility basics', () {
     testWidgets('signal card exposes semantic label', (tester) async {
       await pumpTestApp(tester);
+      // Home now promotes the first active setup into the featured chart, so
+      // the plain cards live on the Signals feed.
+      await tester.tap(find.text('View all'));
+      await settleAsyncContent(tester);
+      // Assert the shape of the label, not which pair happens to sort first:
+      // a screen reader must hear the pair and the direction on every card.
       final semantics = tester.getSemantics(find.byType(SignalCard).first);
-      expect(semantics.label, contains('BTC/USDT'));
-      expect(semantics.label, contains('Long'));
+      expect(semantics.label, contains('/USDT'));
+      expect(semantics.label, anyOf(contains('Long'), contains('Short')));
     });
   });
 }

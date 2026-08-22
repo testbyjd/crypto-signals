@@ -133,6 +133,16 @@ SignalDetail mapSignalDetail(Map<String, dynamic> json) {
         ),
       )
       .toList();
+  SignalEvent? latestPricedEvent;
+  for (final event in events) {
+    if (event.marketPrice == null) continue;
+    if (latestPricedEvent == null ||
+        event.occurredAt.isAfter(latestPricedEvent.occurredAt)) {
+      latestPricedEvent = event;
+    }
+  }
+  final apiCurrentPrice = json['currentPrice'] as String?;
+  final apiPriceUpdatedAt = json['priceUpdatedAt'] as String?;
 
   return SignalDetail(
     summary: summary,
@@ -140,8 +150,14 @@ SignalDetail mapSignalDetail(Map<String, dynamic> json) {
     rationale: json['rationale'] as String? ?? '',
     events: events,
     revisions: const [],
-    currentPrice: json['nearestTarget'] as String? ?? summary.nearestTarget,
-    priceUpdatedAt: DateTime.now().toUtc(),
+    // The current API contract does not always provide a live price. Never
+    // substitute TP1 (the old fallback): use the latest recorded market event
+    // and its real timestamp so the UI can label it as recorded rather than live.
+    currentPrice: apiCurrentPrice ?? latestPricedEvent?.marketPrice ?? summary.entryMin,
+    priceUpdatedAt: parseUtcTimestamp(
+      apiPriceUpdatedAt,
+      fallback: latestPricedEvent?.occurredAt ?? summary.publishedAt,
+    ),
     methodologyVersion: json['methodologyVersion'] as String? ?? '1.0',
     originalEntryMin: summary.entryMin,
     originalEntryMax: summary.entryMax,

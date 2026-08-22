@@ -18,6 +18,11 @@ void main() {
     });
     final prefs = await SharedPreferences.getInstance();
 
+    // Render at a real phone size. The 800x600 default is not a device this
+    // app targets, and the hero chart legitimately needs the taller viewport.
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
     await tester.pumpWidget(
       ProviderScope(
         overrides: [

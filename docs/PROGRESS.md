@@ -59,7 +59,7 @@ Update this file as work is completed. Keep entries short and factual.
 - Public legal HTML pages served from backend; Settings opens configured public URLs via `url_launcher`.
 - Configurable `LEGAL_*` URLs/emails; OpenAPI `supportEmail` field added.
 - Removed unused `connectivity_plus` and `cupertino_icons`; blocked advertising ID in manifest; FCM-only Firebase kept.
-- Branded launcher/splash + `apps/mobile/store_assets/` placeholders generated.
+- Branded launcher/splash + Play icon generated from the supplied Impax24 vector artwork.
 - Release signing config prepared with `key.properties.example` (no keys committed).
 - Production compose/Nginx/Dockerfile templates + backup/restore scripts and docs under `infra/`.
 - Dependency/secret scan script: `infra/scripts/stage5_dependency_and_secret_scan.sh`.
@@ -106,3 +106,13 @@ Kept: `firebase_core` / `firebase_messaging` (push), `permission_handler` (notif
 ## Stage 4 notes (retained)
 
 Stage 4 defects fixed during API verification: home ticker duplicate symbols; unsigned gain formatting treated as loss.
+
+## UI redesign correction pass (2026-08-23)
+
+- Reworked Home, Signals, Signal detail, Performance, and Watchlist around the supplied Impax24 brand and the correction pack.
+- Brand tokens: teal `#2FC4C2`, magenta `#C84FA5`, positive `#42D99C`, negative `#FF6875`, caution `#F4BE55`, background `#070B12`, and surface `#0E1621`.
+- Text and semantic token pairs were checked at WCAG AA contrast; selected teal/magenta controls use dark `#070B12` labels.
+- Positive/negative states retain explicit signs, arrows, labels, and icons; magenta is brand emphasis only and is never used for loss/short/stop semantics.
+- Signal detail charts use an in-repository `CustomPainter`; no chart/runtime/telemetry dependency was added.
+- The live signal-detail API has no separate current-price field and performance aggregates have no market-type split. The UI labels the latest recorded lifecycle price honestly and does not infer a spot/futures breakdown.
+- Launcher, splash, in-app, and Play icon assets are rendered from `brand/source_logo.ai`; the legacy placeholder store artwork was removed.

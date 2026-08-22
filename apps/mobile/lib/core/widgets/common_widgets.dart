@@ -37,7 +37,10 @@ class SectionHeader extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontSize: 23),
+            ),
           ),
           if (action != null) action!,
         ],
@@ -53,28 +56,197 @@ class AppCard extends StatelessWidget {
     this.onTap,
     this.semanticLabel,
     this.padding = const EdgeInsets.all(16),
+    this.gradient,
+    this.borderColor,
   });
 
   final Widget child;
   final VoidCallback? onTap;
   final String? semanticLabel;
   final EdgeInsets padding;
+  final Gradient? gradient;
+  final Color? borderColor;
 
   @override
   Widget build(BuildContext context) {
-    final card = Card(
+    final card = Container(
+      decoration: BoxDecoration(
+        color: gradient == null ? AppColors.surface : null,
+        gradient: gradient,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor ?? AppColors.border),
+        boxShadow: const [
+          BoxShadow(color: Color(0x33000000), blurRadius: 20, offset: Offset(0, 10)),
+        ],
+      ),
       child: Padding(padding: padding, child: child),
     );
 
-    if (onTap == null) return card;
+    // A card that is not tappable still needs its label: screen readers
+    // otherwise get nothing but the loose text fragments inside it. Binding the
+    // label to onTap silently dropped it wherever a card was display-only.
+    if (onTap == null) {
+      if (semanticLabel == null) return card;
+      return Semantics(label: semanticLabel, container: true, child: card);
+    }
 
     return Semantics(
       button: true,
       label: semanticLabel,
+      container: true,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         child: card,
+      ),
+    );
+  }
+}
+
+class BrandLockup extends StatelessWidget {
+  const BrandLockup({super.key, this.compact = false});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = compact ? 34.0 : 42.0;
+    return Semantics(
+      label: 'Impax24, Crypto Signals and Market Intelligence',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset(
+            compact
+                ? 'assets/brand/impax24_mark_small.png'
+                : 'assets/brand/impax24_mark.png',
+            width: size,
+            height: size,
+            filterQuality: FilterQuality.high,
+          ),
+          const SizedBox(width: 10),
+          // The tagline is wider than the mark, so the lockup has to be able to
+          // give way when it shares a row with actions on a narrow screen.
+          Flexible(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'IMPAX24',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        fontSize: compact ? 25 : 29,
+                        height: 0.9,
+                        letterSpacing: 1.5,
+                      ),
+                ),
+                if (!compact)
+                  const Text(
+                    'CRYPTO SIGNALS · MARKET INTELLIGENCE',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 7.4,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.72,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class CoinAvatar extends StatelessWidget {
+  const CoinAvatar({super.key, required this.symbol, this.size = 42});
+
+  final String symbol;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = symbol.replaceAll('USDT', '').replaceAll('/', '');
+    return Semantics(
+      label: '$base coin',
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: AppGradients.brand,
+          border: Border.all(color: AppColors.textPrimary.withValues(alpha: 0.16)),
+        ),
+        child: Text(
+          base.isEmpty ? '?' : base.substring(0, base.length < 2 ? base.length : 2),
+          style: TextStyle(
+            color: AppColors.background,
+            fontSize: size * 0.31,
+            fontWeight: FontWeight.w900,
+            letterSpacing: -0.5,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class LabelValue extends StatelessWidget {
+  const LabelValue({
+    super.key,
+    required this.label,
+    required this.value,
+    this.valueColor,
+    this.icon,
+  });
+
+  final String label;
+  final String value;
+  final Color? valueColor;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: '$label $value',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 13, color: AppColors.textMuted),
+                const SizedBox(width: 5),
+              ],
+              Flexible(
+                child: Text(
+                  label.toUpperCase(),
+                  style: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Text(
+            value,
+            style: TextStyle(
+              color: valueColor ?? AppColors.textPrimary,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -100,6 +272,7 @@ class StatusBadge extends StatelessWidget {
       BadgeTone.caution => AppColors.caution,
       BadgeTone.neutral => AppColors.textSecondary,
       BadgeTone.brand => AppColors.brandPrimary,
+      BadgeTone.magenta => AppColors.brandMagentaBright,
     };
 
     return Semantics(
@@ -131,7 +304,7 @@ class StatusBadge extends StatelessWidget {
   }
 }
 
-enum BadgeTone { positive, negative, caution, neutral, brand }
+enum BadgeTone { positive, negative, caution, neutral, brand, magenta }
 
 class MetricRow extends StatelessWidget {
   const MetricRow({
