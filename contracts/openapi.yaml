@@ -1,4 +1,4 @@
-openapi: 3.1.0
+openapi: 3.0.3
 info:
   title: Crypto Signals API
   version: 1.0.0
@@ -28,13 +28,160 @@ paths:
       tags: [Public]
       responses:
         '200':
-          description: Bootstrap payload placeholder
+          description: Bootstrap payload
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/BootstrapResponse'
+  /home:
+    get:
+      summary: Home dashboard data
+      operationId: getHome
+      tags: [Public]
+      responses:
+        '200':
+          description: Home payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeResponse'
+  /signals:
+    get:
+      summary: Signal feed
+      operationId: listSignals
+      tags: [Public]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, closed, all]
+        - name: market_type
+          in: query
+          schema:
+            type: string
+        - name: direction
+          in: query
+          schema:
+            type: string
+        - name: risk
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Signal feed page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignalFeedResponse'
+  /signals/{publicSlug}:
+    get:
+      summary: Signal detail
+      operationId: getSignal
+      tags: [Public]
+      parameters:
+        - name: publicSlug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Signal detail payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignalDetailEnvelope'
+  /performance:
+    get:
+      summary: Performance aggregates
+      operationId: getPerformance
+      tags: [Public]
+      parameters:
+        - name: range
+          in: query
+          schema:
+            type: string
+            example: 30d
+        - name: market_type
+          in: query
+          schema:
+            type: string
+            example: all
+      responses:
+        '200':
+          description: Performance payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PerformanceResponse'
+  /markets/tickers:
+    get:
+      summary: Cached market tickers
+      operationId: getMarketTickers
+      tags: [Public]
+      parameters:
+        - name: symbols
+          in: query
+          required: true
+          schema:
+            type: string
+            example: BTCUSDT,ETHUSDT
+      responses:
+        '200':
+          description: Ticker list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TickerListResponse'
+  /content/daily-brief:
+    get:
+      summary: Published daily brief
+      operationId: getDailyBrief
+      tags: [Public]
+      responses:
+        '200':
+          description: Daily brief payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailyBriefResponse'
+  /content/legal:
+    get:
+      summary: Legal and public page URLs
+      operationId: getLegalContent
+      tags: [Public]
+      responses:
+        '200':
+          description: Legal URL payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegalContentResponse'
 components:
   schemas:
+    Meta:
+      type: object
+      required: [serverTime]
+      properties:
+        serverTime:
+          type: string
+          format: date-time
+        nextCursor:
+          type: string
+          nullable: true
+        prevCursor:
+          type: string
+          nullable: true
     HealthResponse:
       type: object
       required: [status, serverTime]
@@ -51,10 +198,339 @@ components:
       properties:
         data:
           type: object
-          additionalProperties: true
-        meta:
-          type: object
+          required:
+            - appName
+            - minimumSupportedVersion
+            - legalUrls
+            - supportedFilters
+            - marketDataHealth
           properties:
-            serverTime:
+            appName:
+              type: string
+            minimumSupportedVersion:
+              type: string
+            legalUrls:
+              type: object
+              required: [privacyPolicy, riskDisclosure, support]
+              properties:
+                privacyPolicy:
+                  type: string
+                riskDisclosure:
+                  type: string
+                support:
+                  type: string
+            supportedFilters:
+              type: object
+            marketDataHealth:
+              type: object
+              required: [status, provider]
+              properties:
+                status:
+                  type: string
+                provider:
+                  type: string
+                lastSuccessAt:
+                  type: string
+                  format: date-time
+                  nullable: true
+                message:
+                  type: string
+                  nullable: true
+            dailyBrief:
+              type: object
+              nullable: true
+        meta:
+          $ref: '#/components/schemas/Meta'
+    HomeResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [marketState, marketPulse, activeSignals, recentOutcomes, cacheTimestamps]
+          properties:
+            marketState:
+              type: string
+            marketPulse:
+              type: array
+              items:
+                type: object
+                required: [symbol]
+                properties:
+                  symbol:
+                    type: string
+                  lastPrice:
+                    type: string
+                    nullable: true
+                  changePercent24h:
+                    type: string
+                    nullable: true
+            activeSignals:
+              type: array
+              items:
+                $ref: '#/components/schemas/SignalSummary'
+            recentOutcomes:
+              type: array
+              items:
+                $ref: '#/components/schemas/SignalSummary'
+            cacheTimestamps:
+              type: object
+        meta:
+          $ref: '#/components/schemas/Meta'
+    SignalFeedResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SignalSummary'
+        meta:
+          $ref: '#/components/schemas/Meta'
+    SignalDetailEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          $ref: '#/components/schemas/SignalDetail'
+        meta:
+          $ref: '#/components/schemas/Meta'
+    InstrumentSummary:
+      type: object
+      required: [symbol, exchange, marketType]
+      properties:
+        symbol:
+          type: string
+        exchange:
+          type: string
+        marketType:
+          type: string
+    SignalSummary:
+      type: object
+      required:
+        - id
+        - slug
+        - instrument
+        - direction
+        - status
+        - entryZone
+        - stopLoss
+        - riskLevel
+        - timeframe
+        - expiresAt
+        - progressPercent
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        instrument:
+          $ref: '#/components/schemas/InstrumentSummary'
+        direction:
+          type: string
+        status:
+          type: string
+        entryZone:
+          $ref: '#/components/schemas/PriceRange'
+        stopLoss:
+          type: string
+        nearestTarget:
+          type: string
+          nullable: true
+        riskLevel:
+          type: string
+        timeframe:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+        expiresAt:
+          type: string
+          format: date-time
+        progressPercent:
+          type: number
+    SignalDetail:
+      allOf:
+        - $ref: '#/components/schemas/SignalSummary'
+        - type: object
+          required: [targets, rationale, events, methodologyVersion]
+          properties:
+            targets:
+              type: array
+              items:
+                $ref: '#/components/schemas/SignalTarget'
+            rationale:
+              type: string
+            events:
+              type: array
+              items:
+                $ref: '#/components/schemas/SignalEvent'
+            methodologyVersion:
+              type: string
+    PriceRange:
+      type: object
+      required: [min, max]
+      properties:
+        min:
+          type: string
+        max:
+          type: string
+    SignalTarget:
+      type: object
+      required: [sequence, price]
+      properties:
+        sequence:
+          type: integer
+        price:
+          type: string
+        hitAt:
+          type: string
+          format: date-time
+          nullable: true
+    SignalEvent:
+      type: object
+      required: [id, type, occurredAt, source]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        source:
+          type: string
+        marketPrice:
+          type: string
+          nullable: true
+        reason:
+          type: string
+          nullable: true
+    PerformanceResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required:
+            - range
+            - marketType
+            - sampleSize
+            - wins
+            - losses
+            - expired
+            - cancelled
+            - notTriggered
+            - ambiguous
+            - methodologyVersion
+            - calculatedAt
+          properties:
+            range:
+              type: string
+            marketType:
+              type: string
+            sampleSize:
+              type: integer
+            wins:
+              type: integer
+            losses:
+              type: integer
+            expired:
+              type: integer
+            cancelled:
+              type: integer
+            notTriggered:
+              type: integer
+            ambiguous:
+              type: integer
+            winRate:
+              type: string
+              nullable: true
+            methodologyVersion:
+              type: string
+            calculatedAt:
               type: string
               format: date-time
+        meta:
+          $ref: '#/components/schemas/Meta'
+    TickerListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Ticker'
+        meta:
+          $ref: '#/components/schemas/Meta'
+    Ticker:
+      type: object
+      required: [symbol, lastPrice, cachedAt, provider]
+      properties:
+        symbol:
+          type: string
+        lastPrice:
+          type: string
+        changePercent24h:
+          type: string
+          nullable: true
+        high24h:
+          type: string
+          nullable: true
+        low24h:
+          type: string
+          nullable: true
+        cachedAt:
+          type: string
+          format: date-time
+        provider:
+          type: string
+    DailyBriefResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [date, marketState, title, summary]
+          properties:
+            date:
+              type: string
+              format: date
+            marketState:
+              type: string
+            title:
+              type: string
+            summary:
+              type: string
+            publishedAt:
+              type: string
+              format: date-time
+              nullable: true
+        meta:
+          $ref: '#/components/schemas/Meta'
+    LegalContentResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required:
+            - privacyPolicyUrl
+            - riskDisclosureUrl
+            - supportUrl
+            - publicSignalBaseUrl
+            - performanceUrl
+          properties:
+            privacyPolicyUrl:
+              type: string
+            riskDisclosureUrl:
+              type: string
+            supportUrl:
+              type: string
+            publicSignalBaseUrl:
+              type: string
+            performanceUrl:
+              type: string
+        meta:
+          $ref: '#/components/schemas/Meta'
