@@ -1,14 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/providers/app_providers.dart';
 import '../../data/fixtures/fixture_data.dart';
 import '../../data/models/enums.dart';
 import '../../data/models/models.dart';
+import 'signals_repository.dart';
 
-class FixtureRepository {
+class FixtureRepository implements SignalsRepository {
   const FixtureRepository();
 
-  Future<HomeData> fetchHome(FixtureScenario scenario) async {
+  @override
+  Future<HomeData> fetchHome({FixtureScenario scenario = FixtureScenario.normal}) async {
     await _simulateLatency(scenario);
     if (scenario == FixtureScenario.error) {
       throw Exception('Unable to load home data in fixture mode.');
@@ -16,13 +17,14 @@ class FixtureRepository {
     return buildFixtureHome(scenario: scenario);
   }
 
+  @override
   Future<List<SignalSummary>> fetchSignals({
-    required FixtureScenario scenario,
-    FeedFilterStatus status = FeedFilterStatus.active,
+    required FeedFilterStatus status,
     MarketType? marketType,
     SignalDirection? direction,
     RiskLevel? risk,
     String search = '',
+    FixtureScenario scenario = FixtureScenario.normal,
   }) async {
     await _simulateLatency(scenario);
     if (scenario == FixtureScenario.error) {
@@ -37,10 +39,11 @@ class FixtureRepository {
     );
   }
 
+  @override
   Future<SignalDetail?> fetchSignalDetail(
-    String slug,
-    FixtureScenario scenario,
-  ) async {
+    String slug, {
+    FixtureScenario scenario = FixtureScenario.normal,
+  }) async {
     await _simulateLatency(scenario);
     if (scenario == FixtureScenario.error) {
       throw Exception('Unable to load signal detail.');
@@ -48,15 +51,21 @@ class FixtureRepository {
     return fixtureSignalDetails[slug];
   }
 
-  Future<PerformanceMetrics> fetchPerformance(
-    FixtureScenario scenario, {
+  @override
+  Future<PerformanceMetrics> fetchPerformance({
     String range = '30d',
+    FixtureScenario scenario = FixtureScenario.normal,
   }) async {
     await _simulateLatency(scenario);
     if (scenario == FixtureScenario.error) {
       throw Exception('Unable to load performance metrics.');
     }
     return buildFixturePerformance(range: range);
+  }
+
+  @override
+  Future<LegalContent> fetchLegalContent() async {
+    return fixtureLegalContent;
   }
 
   Future<void> _simulateLatency(FixtureScenario scenario) async {
@@ -69,25 +78,3 @@ class FixtureRepository {
 final fixtureRepositoryProvider = Provider<FixtureRepository>(
   (ref) => const FixtureRepository(),
 );
-
-final homeDataProvider = FutureProvider<HomeData>((ref) async {
-  final scenario = ref.watch(fixtureScenarioProvider);
-  return ref.read(fixtureRepositoryProvider).fetchHome(scenario);
-});
-
-final performanceProvider = FutureProvider.family<PerformanceMetrics, String>(
-  (ref, range) async {
-    final scenario = ref.watch(fixtureScenarioProvider);
-    return ref.read(fixtureRepositoryProvider).fetchPerformance(scenario, range: range);
-  },
-);
-
-final signalDetailProvider = Provider.family<SignalDetail?, String>((ref, slug) {
-  ref.watch(fixtureScenarioProvider);
-  if (ref.read(fixtureScenarioProvider) == FixtureScenario.error) {
-    throw Exception('Unable to load signal detail.');
-  }
-  return fixtureSignalDetails[slug];
-});
-
-final legalContentProvider = Provider<LegalContent>((ref) => fixtureLegalContent);

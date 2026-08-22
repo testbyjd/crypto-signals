@@ -1,7 +1,6 @@
 import 'package:crypto_signals/data/fixtures/fixture_data.dart';
 import 'package:crypto_signals/data/models/enums.dart';
-import 'package:crypto_signals/data/repositories/fixture_repository.dart';
-import 'package:crypto_signals/features/signals/signals_screen.dart';
+import 'package:crypto_signals/core/providers/repository_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -24,7 +23,7 @@ List<Override> testProviderOverrides({
       }
       return buildFixturePerformance(range: range);
     }),
-    signalDetailProvider.overrideWith((ref, slug) => fixtureSignalDetails[slug]),
+    signalDetailProvider.overrideWith((ref, slug) async => fixtureSignalDetails[slug]),
     signalsFeedProvider.overrideWith((ref, filters) async {
       if (scenario == FixtureScenario.error) {
         throw Exception('Unable to load signals.');
@@ -37,6 +36,7 @@ List<Override> testProviderOverrides({
         search: filters.search,
       );
     }),
+    legalContentProvider.overrideWith((ref) async => fixtureLegalContent),
   ];
 }
 

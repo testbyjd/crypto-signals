@@ -3,11 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/providers/app_providers.dart';
+import '../../core/providers/repository_providers.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/signal_widgets.dart';
-import '../../data/fixtures/fixture_data.dart';
 import '../../data/models/enums.dart';
-import '../../data/models/models.dart';
 
 class SignalsScreen extends ConsumerStatefulWidget {
   const SignalsScreen({super.key});
@@ -188,21 +187,3 @@ class SignalFeedFilters {
   @override
   int get hashCode => Object.hash(status, marketType, direction, risk, search);
 }
-
-final signalsFeedProvider =
-    FutureProvider.family<List<SignalSummary>, SignalFeedFilters>((ref, filters) async {
-  final scenario = ref.watch(fixtureScenarioProvider);
-  if (scenario == FixtureScenario.loading) {
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-  }
-  if (scenario == FixtureScenario.error) {
-    throw Exception('Unable to load signals.');
-  }
-  return filterSignals(
-    status: filters.status,
-    marketType: filters.marketType,
-    direction: filters.direction,
-    risk: filters.risk,
-    search: filters.search,
-  );
-});

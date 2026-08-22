@@ -23,10 +23,17 @@ class HomeController extends Controller
 
         $marketCache->refreshBatch($instruments->all());
 
+        // The same symbol exists on more than one exchange and market type, so
+        // an unfiltered lookup returned BTCUSDT and ETHUSDT twice each. The home
+        // pulse carries one row per symbol, so collapse them deterministically.
         $snapshots = Instrument::query()
             ->whereIn('symbol', ['BTCUSDT', 'ETHUSDT'])
             ->with(['marketSnapshot', 'exchange'])
-            ->get();
+            ->orderBy('symbol')
+            ->orderBy('id')
+            ->get()
+            ->unique('symbol')
+            ->values();
 
         $activeSignals = Signal::query()
             ->with(['instrument.exchange', 'targets'])

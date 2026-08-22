@@ -7,6 +7,10 @@ import '../../data/models/models.dart';
 
 const _onboardingKey = 'onboarding_completed';
 const _fixtureScenarioKey = 'fixture_scenario';
+const _notificationsEnabledKey = 'notifications_enabled';
+const _quietHoursEnabledKey = 'quiet_hours_enabled';
+const _quietHoursStartKey = 'quiet_hours_start';
+const _quietHoursEndKey = 'quiet_hours_end';
 
 final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
   throw UnimplementedError('SharedPreferences must be overridden at startup.');
@@ -60,10 +64,66 @@ class FixtureScenarioNotifier extends StateNotifier<FixtureScenario> {
   }
 }
 
-final notificationsEnabledProvider = StateProvider<bool>((ref) => false);
-final quietHoursEnabledProvider = StateProvider<bool>((ref) => false);
-final quietHoursStartProvider = StateProvider<String>((ref) => '22:00');
-final quietHoursEndProvider = StateProvider<String>((ref) => '07:00');
+final notificationsEnabledProvider =
+    StateNotifierProvider<NotificationsEnabledNotifier, bool>((ref) {
+  final prefs = ref.watch(sharedPreferencesProvider);
+  return NotificationsEnabledNotifier(prefs);
+});
+
+class NotificationsEnabledNotifier extends StateNotifier<bool> {
+  NotificationsEnabledNotifier(this._prefs)
+      : super(_prefs.getBool(_notificationsEnabledKey) ?? false);
+
+  final SharedPreferences _prefs;
+
+  Future<void> setEnabled(bool value) async {
+    await _prefs.setBool(_notificationsEnabledKey, value);
+    state = value;
+  }
+}
+
+final quietHoursEnabledProvider =
+    StateNotifierProvider<QuietHoursEnabledNotifier, bool>((ref) {
+  final prefs = ref.watch(sharedPreferencesProvider);
+  return QuietHoursEnabledNotifier(prefs);
+});
+
+class QuietHoursEnabledNotifier extends StateNotifier<bool> {
+  QuietHoursEnabledNotifier(this._prefs)
+      : super(_prefs.getBool(_quietHoursEnabledKey) ?? false);
+
+  final SharedPreferences _prefs;
+
+  Future<void> setEnabled(bool value) async {
+    await _prefs.setBool(_quietHoursEnabledKey, value);
+    state = value;
+  }
+}
+
+final quietHoursStartProvider =
+    StateNotifierProvider<QuietHoursValueNotifier, String>((ref) {
+  final prefs = ref.watch(sharedPreferencesProvider);
+  return QuietHoursValueNotifier(prefs, _quietHoursStartKey, '22:00');
+});
+
+final quietHoursEndProvider =
+    StateNotifierProvider<QuietHoursValueNotifier, String>((ref) {
+  final prefs = ref.watch(sharedPreferencesProvider);
+  return QuietHoursValueNotifier(prefs, _quietHoursEndKey, '07:00');
+});
+
+class QuietHoursValueNotifier extends StateNotifier<String> {
+  QuietHoursValueNotifier(this._prefs, this._key, String defaultValue)
+      : super(_prefs.getString(_key) ?? defaultValue);
+
+  final SharedPreferences _prefs;
+  final String _key;
+
+  Future<void> setValue(String value) async {
+    await _prefs.setString(_key, value);
+    state = value;
+  }
+}
 
 final watchlistItemsStateProvider =
     StateNotifierProvider<WatchlistItemsNotifier, List<WatchlistItem>>((ref) {
@@ -119,3 +179,5 @@ final watchlistItemsProvider = Provider<List<WatchlistItem>>((ref) {
 });
 
 final deviceDataDeletedProvider = StateProvider<bool>((ref) => false);
+
+final pushPermissionRevokedProvider = StateProvider<bool>((ref) => false);

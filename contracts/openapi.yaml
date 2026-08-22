@@ -167,7 +167,131 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LegalContentResponse'
+  /installations:
+    post:
+      summary: Register or refresh an app installation
+      operationId: registerInstallation
+      tags: [Installations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstallationRegisterRequest'
+      responses:
+        '201':
+          description: Installation registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallationRegisterResponse'
+  /installations/{installationId}:
+    put:
+      summary: Update installation metadata
+      operationId: updateInstallation
+      tags: [Installations]
+      security:
+        - InstallationBearer: []
+      parameters:
+        - name: installationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstallationUpdateRequest'
+      responses:
+        '200':
+          description: Installation updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallationUpdateResponse'
+    delete:
+      summary: Delete installation and preferences
+      operationId: deleteInstallation
+      tags: [Installations]
+      security:
+        - InstallationBearer: []
+      parameters:
+        - name: installationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Installation deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallationDeleteResponse'
+  /installations/{installationId}/push-token:
+    put:
+      summary: Register or refresh FCM push token
+      operationId: updateInstallationPushToken
+      tags: [Installations]
+      security:
+        - InstallationBearer: []
+      parameters:
+        - name: installationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstallationPushTokenRequest'
+      responses:
+        '200':
+          description: Push token stored
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallationPushTokenResponse'
+  /installations/{installationId}/preferences:
+    put:
+      summary: Update notification preferences
+      operationId: updateInstallationPreferences
+      tags: [Installations]
+      security:
+        - InstallationBearer: []
+      parameters:
+        - name: installationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstallationPreferencesRequest'
+      responses:
+        '200':
+          description: Preferences updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallationPreferencesResponse'
 components:
+  securitySchemes:
+    InstallationBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: installation-secret
   schemas:
     Meta:
       type: object
@@ -448,6 +572,22 @@ components:
             winRate:
               type: string
               nullable: true
+            publishedCount:
+              type: integer
+            triggeredCount:
+              type: integer
+            tp1HitRate:
+              type: string
+              nullable: true
+            tp1HitCount:
+              type: integer
+            tp1Eligible:
+              type: integer
+            averageReturn:
+              type: string
+              nullable: true
+            maxLosingStreak:
+              type: integer
             methodologyVersion:
               type: string
             exclusionsNote:
@@ -536,5 +676,149 @@ components:
               type: string
             performanceUrl:
               type: string
+        meta:
+          $ref: '#/components/schemas/Meta'
+    InstallationRegisterRequest:
+      type: object
+      required: [id, platform]
+      properties:
+        id:
+          type: string
+          format: uuid
+        platform:
+          type: string
+          enum: [android]
+        appVersion:
+          type: string
+        locale:
+          type: string
+        timezone:
+          type: string
+        notificationsEnabled:
+          type: boolean
+    InstallationRegisterResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [installationId, secret, notificationsEnabled]
+          properties:
+            installationId:
+              type: string
+              format: uuid
+            secret:
+              type: string
+            notificationsEnabled:
+              type: boolean
+        meta:
+          $ref: '#/components/schemas/Meta'
+    InstallationUpdateRequest:
+      type: object
+      properties:
+        appVersion:
+          type: string
+        locale:
+          type: string
+        timezone:
+          type: string
+        notificationsEnabled:
+          type: boolean
+    InstallationUpdateResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [installationId, notificationsEnabled]
+          properties:
+            installationId:
+              type: string
+              format: uuid
+            notificationsEnabled:
+              type: boolean
+        meta:
+          $ref: '#/components/schemas/Meta'
+    InstallationPushTokenRequest:
+      type: object
+      required: [fcmToken]
+      properties:
+        fcmToken:
+          type: string
+    InstallationPushTokenResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [installationId, pushTokenRegistered]
+          properties:
+            installationId:
+              type: string
+              format: uuid
+            pushTokenRegistered:
+              type: boolean
+        meta:
+          $ref: '#/components/schemas/Meta'
+    InstallationPreferencesRequest:
+      type: object
+      properties:
+        categoriesEnabled:
+          type: array
+          items:
+            type: string
+        quietHoursStart:
+          type: string
+          example: '22:00'
+        quietHoursEnd:
+          type: string
+          example: '07:00'
+        subscribedInstruments:
+          type: array
+          items:
+            type: string
+    InstallationPreferencesResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required:
+            - installationId
+            - categoriesEnabled
+            - subscribedInstruments
+          properties:
+            installationId:
+              type: string
+              format: uuid
+            categoriesEnabled:
+              type: array
+              items:
+                type: string
+            quietHoursStart:
+              type: string
+              nullable: true
+            quietHoursEnd:
+              type: string
+              nullable: true
+            subscribedInstruments:
+              type: array
+              items:
+                type: string
+        meta:
+          $ref: '#/components/schemas/Meta'
+    InstallationDeleteResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [installationId, deleted]
+          properties:
+            installationId:
+              type: string
+              format: uuid
+            deleted:
+              type: boolean
         meta:
           $ref: '#/components/schemas/Meta'

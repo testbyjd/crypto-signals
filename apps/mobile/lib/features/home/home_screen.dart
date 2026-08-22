@@ -6,7 +6,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/signal_widgets.dart';
 import '../../data/models/enums.dart';
-import '../../data/repositories/fixture_repository.dart';
+import '../../core/providers/repository_providers.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});

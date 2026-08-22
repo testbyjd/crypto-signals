@@ -3,8 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/providers/app_providers.dart';
+import '../../core/providers/repository_providers.dart';
 import '../../data/models/enums.dart';
-import '../../data/repositories/fixture_repository.dart';
+import '../../data/repositories/signals_repository.dart';
 import 'legal_document_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -17,27 +18,70 @@ class SettingsScreen extends ConsumerWidget {
     final quietStart = ref.watch(quietHoursStartProvider);
     final quietEnd = ref.watch(quietHoursEndProvider);
     final scenario = ref.watch(fixtureScenarioProvider);
+    final dataSource = ref.watch(dataSourceModeProvider);
     final dataDeleted = ref.watch(deviceDataDeletedProvider);
-    final legal = ref.watch(legalContentProvider);
+    final permissionRevoked = ref.watch(pushPermissionRevokedProvider);
+    final legalAsync = ref.watch(legalContentProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         children: [
+          if (permissionRevoked)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: MaterialBanner(
+                content: const Text(
+                  'System notification permission was revoked. Re-enable alerts here or in Android settings.',
+                ),
+                leading: const Icon(Icons.notifications_off_outlined),
+                actions: [
+                  TextButton(
+                    onPressed: () {
+                      ref.read(pushPermissionRevokedProvider.notifier).state = false;
+                    },
+                    child: const Text('Dismiss'),
+                  ),
+                ],
+              ),
+            ),
+          const _SectionTitle('Data source'),
+          ...DataSourceMode.values.map(
+            (mode) => ListTile(
+              title: Text(mode.label),
+              subtitle: Text(
+                mode == DataSourceMode.api
+                    ? 'Reads live API responses with local cache fallback.'
+                    : 'Uses local fixture data for UI preview and tests.',
+              ),
+              trailing: dataSource == mode
+                  ? const Icon(Icons.check_circle, color: Colors.blue)
+                  : null,
+              onTap: () async {
+                await ref.read(dataSourceModeProvider.notifier).setMode(mode);
+                _invalidateData(ref);
+              },
+            ),
+          ),
           const _SectionTitle('Notifications'),
           SwitchListTile(
             title: const Text('Push notifications'),
-            subtitle: const Text('Requires explicit permission after onboarding.'),
+            subtitle: Text(
+              notifications
+                  ? 'Alerts enabled for signal updates and daily brief.'
+                  : 'Requires explicit permission after onboarding.',
+            ),
             value: notifications,
-            onChanged: (value) =>
-                ref.read(notificationsEnabledProvider.notifier).state = value,
+            onChanged: (value) => _setNotifications(context, ref, value),
           ),
           SwitchListTile(
             title: const Text('Quiet hours'),
             subtitle: Text('$quietStart – $quietEnd local time'),
             value: quietHours,
-            onChanged: (value) =>
-                ref.read(quietHoursEnabledProvider.notifier).state = value,
+            onChanged: (value) async {
+              await ref.read(quietHoursEnabledProvider.notifier).setEnabled(value);
+              await _syncPreferences(ref);
+            },
           ),
           if (quietHours) ...[
             ListTile(
@@ -49,9 +93,10 @@ class SettingsScreen extends ConsumerWidget {
                   DropdownMenuItem(value: '22:00', child: Text('22:00')),
                   DropdownMenuItem(value: '23:00', child: Text('23:00')),
                 ],
-                onChanged: (value) {
+                onChanged: (value) async {
                   if (value != null) {
-                    ref.read(quietHoursStartProvider.notifier).state = value;
+                    await ref.read(quietHoursStartProvider.notifier).setValue(value);
+                    await _syncPreferences(ref);
                   }
                 },
               ),
@@ -65,9 +110,10 @@ class SettingsScreen extends ConsumerWidget {
                   DropdownMenuItem(value: '07:00', child: Text('07:00')),
                   DropdownMenuItem(value: '08:00', child: Text('08:00')),
                 ],
-                onChanged: (value) {
+                onChanged: (value) async {
                   if (value != null) {
-                    ref.read(quietHoursEndProvider.notifier).state = value;
+                    await ref.read(quietHoursEndProvider.notifier).setValue(value);
+                    await _syncPreferences(ref);
                   }
                 },
               ),
@@ -84,61 +130,67 @@ class SettingsScreen extends ConsumerWidget {
             title: const Text('Delete device data'),
             subtitle: Text(
               dataDeleted
-                  ? 'Local preferences cleared in this fixture session.'
-                  : 'Removes installation preferences and local watchlist data.',
+                  ? 'Local preferences and installation registration were cleared.'
+                  : 'Removes installation registration, cached API data, watchlist, and notification preferences.',
             ),
             trailing: const Icon(Icons.delete_outline),
-            onTap: dataDeleted
-                ? null
-                : () => _confirmDeleteData(context, ref),
+            onTap: dataDeleted ? null : () => _confirmDeleteData(context, ref),
           ),
           const _SectionTitle('Legal & support'),
-          ListTile(
-            title: const Text('Risk disclosure'),
-            trailing: const Icon(Icons.open_in_new),
-            onTap: () => _openLegal(context, 'Risk disclosure', legal.riskDisclosureUrl),
-          ),
-          ListTile(
-            title: const Text('Privacy policy'),
-            trailing: const Icon(Icons.open_in_new),
-            onTap: () => _openLegal(context, 'Privacy policy', legal.privacyPolicyUrl),
-          ),
-          ListTile(
-            title: const Text('Methodology'),
-            trailing: const Icon(Icons.open_in_new),
-            onTap: () => _openLegal(context, 'Methodology', legal.methodologyUrl),
-          ),
-          ListTile(
-            title: const Text('Contact support'),
-            subtitle: Text(legal.supportEmailPlaceholder),
-            trailing: const Icon(Icons.mail_outline),
-          ),
-          const _SectionTitle('Preview fixture scenario'),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              'Switch local fixture mode to preview loading, error, offline, stale, and empty states.',
-              style: Theme.of(context).textTheme.bodySmall,
+          legalAsync.when(
+            loading: () => const ListTile(title: Text('Loading legal links...')),
+            error: (_, __) => const ListTile(title: Text('Legal links unavailable offline')),
+            data: (legal) => Column(
+              children: [
+                ListTile(
+                  title: const Text('Risk disclosure'),
+                  trailing: const Icon(Icons.open_in_new),
+                  onTap: () => _openLegal(context, 'Risk disclosure', legal.riskDisclosureUrl),
+                ),
+                ListTile(
+                  title: const Text('Privacy policy'),
+                  trailing: const Icon(Icons.open_in_new),
+                  onTap: () => _openLegal(context, 'Privacy policy', legal.privacyPolicyUrl),
+                ),
+                ListTile(
+                  title: const Text('Methodology'),
+                  trailing: const Icon(Icons.open_in_new),
+                  onTap: () => _openLegal(context, 'Methodology', legal.methodologyUrl),
+                ),
+                ListTile(
+                  title: const Text('Contact support'),
+                  subtitle: Text(legal.supportEmailPlaceholder),
+                  trailing: const Icon(Icons.mail_outline),
+                ),
+              ],
             ),
           ),
-          ...FixtureScenario.values.map(
-            (value) => ListTile(
-              title: Text(value.label),
-              trailing: scenario == value
-                  ? const Icon(Icons.check_circle, color: Colors.blue)
-                  : null,
-              onTap: () async {
-                await ref.read(fixtureScenarioProvider.notifier).setScenario(value);
-                ref.invalidate(homeDataProvider);
-                ref.invalidate(performanceProvider);
-                ref.invalidate(signalDetailProvider);
-              },
+          if (dataSource == DataSourceMode.fixture) ...[
+            const _SectionTitle('Preview fixture scenario'),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                'Switch local fixture mode to preview loading, error, offline, stale, and empty states.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
-          ),
+            ...FixtureScenario.values.map(
+              (value) => ListTile(
+                title: Text(value.label),
+                trailing: scenario == value
+                    ? const Icon(Icons.check_circle, color: Colors.blue)
+                    : null,
+                onTap: () async {
+                  await ref.read(fixtureScenarioProvider.notifier).setScenario(value);
+                  _invalidateData(ref);
+                },
+              ),
+            ),
+          ],
           const _SectionTitle('App'),
-          ListTile(
-            title: const Text('Version'),
-            subtitle: const Text('1.0.0 (Stage 1 fixtures)'),
+          const ListTile(
+            title: Text('Version'),
+            subtitle: Text('1.0.0 (Stage 4 API integration)'),
           ),
           ListTile(
             title: const Text('Replay onboarding'),
@@ -153,14 +205,52 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _setNotifications(
+    BuildContext context,
+    WidgetRef ref,
+    bool enabled,
+  ) async {
+    final coordinator = ref.read(notificationCoordinatorProvider);
+    ref.read(pushPermissionRevokedProvider.notifier).state = false;
+
+    if (enabled) {
+      final result = await coordinator.enableNotifications();
+      if (!result.enabled) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(result.message ?? 'Notifications remain disabled.')),
+          );
+        }
+        await ref.read(notificationsEnabledProvider.notifier).setEnabled(false);
+        return;
+      }
+    } else {
+      await coordinator.disableNotifications();
+    }
+
+    await ref.read(notificationsEnabledProvider.notifier).setEnabled(enabled);
+    await _syncPreferences(ref);
+  }
+
+  Future<void> _syncPreferences(WidgetRef ref) async {
+    final coordinator = ref.read(notificationCoordinatorProvider);
+    await coordinator.syncPreferences(
+      quietHoursEnabled: ref.read(quietHoursEnabledProvider),
+      quietHoursStart: ref.read(quietHoursStartProvider),
+      quietHoursEnd: ref.read(quietHoursEndProvider),
+      notificationsEnabled: ref.read(notificationsEnabledProvider),
+    );
+  }
+
   Future<void> _confirmDeleteData(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete device data?'),
         content: const Text(
-          'This removes local watchlist entries, alert thresholds, and notification preferences '
-          'stored on this device. Published signal history on the server is not affected.',
+          'This removes the installation registration, cached API data, watchlist entries, '
+          'alert thresholds, and notification preferences stored on this device. '
+          'Published signal history on the server is not affected.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
@@ -168,12 +258,26 @@ class SettingsScreen extends ConsumerWidget {
         ],
       ),
     );
-    if (confirmed == true) {
-      ref.read(notificationsEnabledProvider.notifier).state = false;
-      ref.read(quietHoursEnabledProvider.notifier).state = false;
-      ref.read(watchlistItemsStateProvider.notifier).clear();
-      ref.read(deviceDataDeletedProvider.notifier).state = true;
+    if (confirmed != true) {
+      return;
     }
+
+    await ref.read(notificationCoordinatorProvider).disableNotifications();
+    await ref.read(installationServiceProvider).deleteInstallation();
+    await ref.read(appDatabaseProvider).clearAll();
+
+    await ref.read(notificationsEnabledProvider.notifier).setEnabled(false);
+    await ref.read(quietHoursEnabledProvider.notifier).setEnabled(false);
+    ref.read(watchlistItemsStateProvider.notifier).clear();
+    ref.read(deviceDataDeletedProvider.notifier).state = true;
+    _invalidateData(ref);
+  }
+
+  void _invalidateData(WidgetRef ref) {
+    ref.invalidate(homeDataProvider);
+    ref.invalidate(performanceProvider);
+    ref.invalidate(signalsFeedProvider);
+    ref.invalidate(legalContentProvider);
   }
 
   void _openLegal(BuildContext context, String title, String url) {

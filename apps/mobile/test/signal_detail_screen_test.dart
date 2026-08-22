@@ -7,24 +7,30 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'test_support.dart';
+
 void main() {
   testWidgets('signal detail renders fixture content', (tester) async {
     SharedPreferences.setMockInitialValues({
       'onboarding_completed': true,
       'fixture_scenario': 'normal',
+      'data_source_mode': 'fixture',
     });
     final prefs = await SharedPreferences.getInstance();
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          ...testProviderOverrides(),
+        ],
         child: MaterialApp(
           theme: AppTheme.dark(),
           home: const SignalDetailScreen(slug: 'btc-usdt-long-01j8btc001'),
         ),
       ),
     );
-    await tester.pump();
+    await settleAsyncContent(tester);
 
     expect(find.byType(LoadingSkeleton), findsNothing);
     expect(find.text('Signal not found'), findsNothing);

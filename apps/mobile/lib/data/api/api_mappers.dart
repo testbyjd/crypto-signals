@@ -1,0 +1,309 @@
+import '../../data/models/enums.dart';
+import '../../data/models/models.dart';
+
+DateTime parseUtcTimestamp(String? value, {DateTime? fallback}) {
+  if (value == null || value.isEmpty) {
+    return fallback ?? DateTime.now().toUtc();
+  }
+  return DateTime.parse(value).toUtc();
+}
+
+MarketType parseMarketType(String? value) {
+  return MarketType.values.firstWhere(
+    (item) => item.apiValue == (value ?? '').toUpperCase(),
+    orElse: () => MarketType.spot,
+  );
+}
+
+SignalDirection parseDirection(String? value) {
+  return SignalDirection.values.firstWhere(
+    (item) => item.apiValue == (value ?? '').toUpperCase(),
+    orElse: () => SignalDirection.long,
+  );
+}
+
+SignalStatus parseSignalStatus(String? value) {
+  return SignalStatus.values.firstWhere(
+    (item) => item.apiValue == (value ?? '').toUpperCase(),
+    orElse: () => SignalStatus.published,
+  );
+}
+
+RiskLevel parseRiskLevel(String? value) {
+  return RiskLevel.values.firstWhere(
+    (item) => item.apiValue == (value ?? '').toUpperCase(),
+    orElse: () => RiskLevel.medium,
+  );
+}
+
+MarketState parseMarketState(String? value) {
+  final normalized = (value ?? 'NEUTRAL').toUpperCase();
+  return switch (normalized) {
+    'BULLISH' => MarketState.bullish,
+    'VOLATILE' => MarketState.volatile,
+    'RISK_OFF' || 'RISK-OFF' || 'RISKOFF' => MarketState.riskOff,
+    _ => MarketState.neutral,
+  };
+}
+
+SignalEventType parseSignalEventType(String? value) {
+  return SignalEventType.values.firstWhere(
+    (item) => item.apiValue == (value ?? '').toUpperCase(),
+    orElse: () => SignalEventType.published,
+  );
+}
+
+ServiceHealth parseServiceHealth(String? status) {
+  return switch ((status ?? '').toLowerCase()) {
+    'healthy' => ServiceHealth.healthy,
+    'degraded' || 'delayed' => ServiceHealth.delayed,
+    'offline' || 'unavailable' => ServiceHealth.offline,
+    _ => ServiceHealth.delayed,
+  };
+}
+
+Instrument mapInstrument(Map<String, dynamic> json) {
+  final symbol = json['symbol'] as String? ?? '';
+  final marketType = parseMarketType(json['marketType'] as String?);
+  final parts = _splitSymbol(symbol);
+  return Instrument(
+    symbol: symbol,
+    exchange: json['exchange'] as String? ?? 'Exchange',
+    marketType: marketType,
+    baseAsset: parts.$1,
+    quoteAsset: parts.$2,
+  );
+}
+
+(String, String) _splitSymbol(String symbol) {
+  if (symbol.endsWith('USDT')) {
+    return (symbol.substring(0, symbol.length - 4), 'USDT');
+  }
+  if (symbol.length > 3) {
+    return (symbol.substring(0, symbol.length - 3), symbol.substring(symbol.length - 3));
+  }
+  return (symbol, '');
+}
+
+SignalSummary mapSignalSummary(Map<String, dynamic> json) {
+  final entryZone = json['entryZone'] as Map<String, dynamic>? ?? {};
+  return SignalSummary(
+    id: json['id'] as String? ?? '',
+    slug: json['slug'] as String? ?? '',
+    instrument: mapInstrument(json['instrument'] as Map<String, dynamic>? ?? {}),
+    direction: parseDirection(json['direction'] as String?),
+    status: parseSignalStatus(json['status'] as String?),
+    entryMin: entryZone['min'] as String? ?? '0',
+    entryMax: entryZone['max'] as String? ?? '0',
+    stopLoss: json['stopLoss'] as String? ?? '0',
+    nearestTarget: json['nearestTarget'] as String? ?? '0',
+    riskLevel: parseRiskLevel(json['riskLevel'] as String?),
+    timeframe: json['timeframe'] as String? ?? '',
+    publishedAt: parseUtcTimestamp(json['publishedAt'] as String?),
+    expiresAt: parseUtcTimestamp(json['expiresAt'] as String?),
+    progressPercent: (json['progressPercent'] as num?)?.toDouble() ?? 0,
+  );
+}
+
+SignalDetail mapSignalDetail(Map<String, dynamic> json) {
+  final summary = mapSignalSummary(json);
+  final targets = (json['targets'] as List<dynamic>? ?? [])
+      .whereType<Map<String, dynamic>>()
+      .map(
+        (target) => SignalTarget(
+          sequence: target['sequence'] as int? ?? 0,
+          price: target['price'] as String? ?? '0',
+          hitAt: target['hitAt'] == null
+              ? null
+              : parseUtcTimestamp(target['hitAt'] as String?),
+        ),
+      )
+      .toList();
+  final events = (json['events'] as List<dynamic>? ?? [])
+      .whereType<Map<String, dynamic>>()
+      .map(
+        (event) => SignalEvent(
+          id: event['id'] as String? ?? '',
+          type: parseSignalEventType(event['type'] as String?),
+          occurredAt: parseUtcTimestamp(event['occurredAt'] as String?),
+          source: event['source'] as String? ?? 'system',
+          marketPrice: event['marketPrice'] as String?,
+          reason: event['reason'] as String?,
+          isRevision: (event['type'] as String? ?? '') == 'CORRECTION_PUBLISHED',
+        ),
+      )
+      .toList();
+
+  return SignalDetail(
+    summary: summary,
+    targets: targets,
+    rationale: json['rationale'] as String? ?? '',
+    events: events,
+    revisions: const [],
+    currentPrice: json['nearestTarget'] as String? ?? summary.nearestTarget,
+    priceUpdatedAt: DateTime.now().toUtc(),
+    methodologyVersion: json['methodologyVersion'] as String? ?? '1.0',
+    originalEntryMin: summary.entryMin,
+    originalEntryMax: summary.entryMax,
+    originalStopLoss: summary.stopLoss,
+  );
+}
+
+Ticker mapTicker(Map<String, dynamic> json) {
+  return Ticker(
+    symbol: json['symbol'] as String? ?? '',
+    price: json['lastPrice'] as String? ?? json['price'] as String? ?? '0',
+    changePercent24h: json['changePercent24h'] as String? ?? '0.00',
+    updatedAt: parseUtcTimestamp(
+      json['cachedAt'] as String? ?? json['updatedAt'] as String?,
+    ),
+  );
+}
+
+DailyBrief mapDailyBrief(Map<String, dynamic> json) {
+  return DailyBrief(
+    title: json['title'] as String? ?? 'Daily brief',
+    summary: json['summary'] as String? ?? '',
+    marketState: parseMarketState(json['marketState'] as String?),
+    publishedAt: parseUtcTimestamp(json['publishedAt'] as String?),
+  );
+}
+
+ClosedSignalOutcome mapClosedOutcome(SignalSummary summary) {
+  return ClosedSignalOutcome(
+    slug: summary.slug,
+    pairLabel: summary.instrument.pairLabel,
+    direction: summary.direction,
+    outcome: _outcomeFromStatus(summary.status),
+    closedAt: summary.publishedAt,
+    normalizedReturn: '0.00',
+  );
+}
+
+SignalOutcome _outcomeFromStatus(SignalStatus status) {
+  return switch (status) {
+    SignalStatus.targetHit => SignalOutcome.win,
+    SignalStatus.stopHit => SignalOutcome.loss,
+    SignalStatus.expired => SignalOutcome.expired,
+    SignalStatus.cancelled => SignalOutcome.cancelled,
+    SignalStatus.ambiguous => SignalOutcome.ambiguous,
+    SignalStatus.published || SignalStatus.entryTriggered => SignalOutcome.notTriggered,
+  };
+}
+
+PerformanceMetrics mapPerformanceMetrics(
+  Map<String, dynamic> json, {
+  List<ClosedSignalOutcome> recentClosed = const [],
+}) {
+  final wins = json['wins'] as int? ?? 0;
+  final losses = json['losses'] as int? ?? 0;
+  final expired = json['expired'] as int? ?? 0;
+  final cancelled = json['cancelled'] as int? ?? 0;
+  final notTriggered = json['notTriggered'] as int? ?? 0;
+  final ambiguous = json['ambiguous'] as int? ?? 0;
+  final triggered = json['triggeredCount'] as int? ?? json['sampleSize'] as int? ?? 0;
+  final published = json['publishedCount'] as int? ?? json['sampleSize'] as int? ?? 0;
+  final tp1HitCount = json['tp1HitCount'] as int? ?? 0;
+  final tp1Eligible = json['tp1Eligible'] as int? ?? triggered;
+  final tp1HitRate = double.tryParse(json['tp1HitRate'] as String? ?? '') ??
+      (tp1Eligible > 0 ? tp1HitCount / tp1Eligible : 0);
+
+  return PerformanceMetrics(
+    rangeLabel: json['range'] as String? ?? '30d',
+    triggeredCount: triggered,
+    totalPublished: published,
+    wins: wins,
+    losses: losses,
+    tp1HitRate: tp1HitRate,
+    tp1HitCount: tp1HitCount,
+    tp1Eligible: tp1Eligible,
+    averageReturn: double.tryParse(json['averageReturn'] as String? ?? '') ?? 0,
+    maxLosingStreak: json['maxLosingStreak'] as int? ?? 0,
+    ambiguousCount: ambiguous,
+    outcomeDistribution: {
+      SignalOutcome.win: wins,
+      SignalOutcome.loss: losses,
+      SignalOutcome.expired: expired,
+      SignalOutcome.cancelled: cancelled,
+      SignalOutcome.notTriggered: notTriggered,
+      SignalOutcome.ambiguous: ambiguous,
+    },
+    targetHitRates: {
+      'TP1': tp1HitRate,
+      'TP2': tp1Eligible > 0 ? (json['tp2HitCount'] as int? ?? 0) / tp1Eligible : 0,
+      'TP3': tp1Eligible > 0 ? (json['tp3HitCount'] as int? ?? 0) / tp1Eligible : 0,
+    },
+    recentClosed: recentClosed,
+    methodologyVersion: json['methodologyVersion'] as String? ?? '1.0',
+    exclusionsNote: json['exclusionsNote'] as String? ?? '',
+  );
+}
+
+LegalContent mapLegalContent(Map<String, dynamic> json) {
+  return LegalContent(
+    privacyPolicyUrl: json['privacyPolicyUrl'] as String? ?? '',
+    riskDisclosureUrl: json['riskDisclosureUrl'] as String? ?? '',
+    methodologyUrl: json['performanceUrl'] as String? ?? '',
+    supportEmailPlaceholder: json['supportUrl'] as String? ?? 'support@example.com',
+  );
+}
+
+HomeData mapHomeData({
+  required Map<String, dynamic> homeJson,
+  required Map<String, dynamic> bootstrapJson,
+  DailyBrief? dailyBrief,
+  List<Ticker> watchlistMovers = const [],
+  bool fromCache = false,
+}) {
+  final marketHealth = bootstrapJson['marketDataHealth'] as Map<String, dynamic>? ?? {};
+  final health = fromCache
+      ? ServiceHealth.offline
+      : parseServiceHealth(marketHealth['status'] as String?);
+  final message = fromCache
+      ? 'Showing cached data while offline. Live prices and new setups may be stale.'
+      : (marketHealth['message'] as String? ??
+          switch (health) {
+            ServiceHealth.healthy => 'Market data is current.',
+            ServiceHealth.delayed => 'Market data may be delayed. Prices are cached snapshots.',
+            ServiceHealth.offline => 'Unable to reach the service. Showing cached data.',
+          });
+
+  final marketPulse = (homeJson['marketPulse'] as List<dynamic>? ?? [])
+      .whereType<Map<String, dynamic>>()
+      .map(mapTicker)
+      .toList();
+  final activeSignals = (homeJson['activeSignals'] as List<dynamic>? ?? [])
+      .whereType<Map<String, dynamic>>()
+      .map(mapSignalSummary)
+      .toList();
+  final recentOutcomes = (homeJson['recentOutcomes'] as List<dynamic>? ?? [])
+      .whereType<Map<String, dynamic>>()
+      .map(mapSignalSummary)
+      .map(mapClosedOutcome)
+      .toList();
+
+  final cacheTimestamps = homeJson['cacheTimestamps'] as Map<String, dynamic>? ?? {};
+  final marketUpdatedAt = parseUtcTimestamp(cacheTimestamps['marketData'] as String?);
+  final briefData = dailyBrief ??
+      (bootstrapJson['dailyBrief'] == null
+          ? null
+          : mapDailyBrief(bootstrapJson['dailyBrief'] as Map<String, dynamic>)) ??
+      DailyBrief(
+        title: 'Daily brief unavailable',
+        summary: 'Pull to refresh when you are back online.',
+        marketState: parseMarketState(homeJson['marketState'] as String?),
+        publishedAt: marketUpdatedAt,
+      );
+
+  return HomeData(
+    serviceHealth: health,
+    serviceMessage: message,
+    marketState: parseMarketState(homeJson['marketState'] as String?),
+    marketUpdatedAt: marketUpdatedAt,
+    tickers: marketPulse,
+    activeSignals: activeSignals,
+    dailyBrief: briefData,
+    recentOutcomes: recentOutcomes,
+    watchlistMovers: watchlistMovers,
+  );
+}

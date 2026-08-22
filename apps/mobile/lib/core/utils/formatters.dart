@@ -26,8 +26,17 @@ String formatPercentWithCount(double rate, int count, int total) {
 }
 
 String signedChangeLabel(String change) {
-  if (change.startsWith('+') || change.startsWith('-')) return change;
-  return change;
+  final value = change.trim();
+  if (value.startsWith('+') || value.startsWith('-')) return value;
+  final parsed = double.tryParse(value);
+  if (parsed == null) return value;
+  return parsed >= 0 ? '+$value' : value;
 }
 
-bool isPositiveChange(String change) => change.trim().startsWith('+');
+/// Parse the number rather than looking for a leading '+'. Fixtures write
+/// '+1.82' but the API sends '1.25' unsigned, so a prefix check rendered every
+/// unsigned gain as a red loss.
+bool isPositiveChange(String change) {
+  final parsed = double.tryParse(change.trim().replaceFirst('+', ''));
+  return parsed == null ? false : parsed >= 0;
+}

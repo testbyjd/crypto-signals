@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/providers/app_providers.dart';
+import '../../core/providers/repository_providers.dart';
 import '../../core/theme/app_theme.dart';
 import 'app.dart';
 import '../features/home/home_screen.dart';
@@ -78,6 +79,8 @@ class _RouterRefresh extends ChangeNotifier {
   _RouterRefresh(this._ref) {
     _ref.listen(onboardingCompletedProvider, (_, __) => notifyListeners());
     _ref.listen(fixtureScenarioProvider, (_, __) => notifyListeners());
+    _ref.listen(dataSourceModeProvider, (_, __) => notifyListeners());
+    _ref.listen(pendingDeepLinkProvider, (_, __) => notifyListeners());
   }
 
   final Ref _ref;
@@ -91,15 +94,22 @@ final _routerRefreshProvider = Provider<_RouterRefresh>((ref) {
 
 final routerProvider = Provider<GoRouter>((ref) {
   final onboardingCompleted = ref.watch(onboardingCompletedProvider);
+  final pendingDeepLink = ref.watch(pendingDeepLinkProvider);
   final refresh = ref.watch(_routerRefreshProvider);
 
-  return GoRouter(
+  final router = GoRouter(
     refreshListenable: refresh,
-    initialLocation: '/home',
+    initialLocation: pendingDeepLink ?? '/home',
     redirect: (context, state) {
       final onOnboarding = state.matchedLocation == '/onboarding';
       if (!onboardingCompleted && !onOnboarding) return '/onboarding';
       if (onboardingCompleted && onOnboarding) return '/home';
+
+      final pending = ref.read(pendingDeepLinkProvider);
+      if (pending != null && state.matchedLocation != pending) {
+        ref.read(pendingDeepLinkProvider.notifier).state = null;
+        return pending;
+      }
       return null;
     },
     routes: [
@@ -163,4 +173,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+
+  return router;
 });

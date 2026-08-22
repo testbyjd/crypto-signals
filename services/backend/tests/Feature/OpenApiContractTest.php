@@ -6,6 +6,7 @@ use App\Models\Signal;
 use Database\Seeders\DatabaseSeeder;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use League\OpenAPIValidation\PSR7\OperationAddress;
 use League\OpenAPIValidation\PSR7\ValidatorBuilder;
@@ -75,6 +76,92 @@ class OpenApiContractTest extends TestCase
     public function test_legal_content_matches_contract(): void
     {
         $this->assertMatchesContract('GET', '/v1/content/legal', $this->getJson('/v1/content/legal'));
+    }
+
+    public function test_installation_register_matches_contract(): void
+    {
+        $installationId = (string) Str::uuid();
+
+        $this->assertMatchesContract(
+            'POST',
+            '/v1/installations',
+            $this->postJson('/v1/installations', [
+                'id' => $installationId,
+                'platform' => 'android',
+            ]),
+        );
+    }
+
+    public function test_installation_update_matches_contract(): void
+    {
+        $installationId = (string) Str::uuid();
+        $register = $this->postJson('/v1/installations', [
+            'id' => $installationId,
+            'platform' => 'android',
+        ]);
+        $secret = (string) $register->json('data.secret');
+
+        $this->assertMatchesContract(
+            'PUT',
+            '/v1/installations/{installationId}',
+            $this->putJson("/v1/installations/{$installationId}", [
+                'notificationsEnabled' => true,
+            ], ['Authorization' => 'Bearer '.$secret]),
+        );
+    }
+
+    public function test_installation_push_token_matches_contract(): void
+    {
+        [$installationId, $secret] = $this->registerInstallationForContract();
+
+        $this->assertMatchesContract(
+            'PUT',
+            '/v1/installations/{installationId}/push-token',
+            $this->putJson("/v1/installations/{$installationId}/push-token", [
+                'fcmToken' => 'contract-test-token',
+            ], ['Authorization' => 'Bearer '.$secret]),
+        );
+    }
+
+    public function test_installation_preferences_matches_contract(): void
+    {
+        [$installationId, $secret] = $this->registerInstallationForContract();
+
+        $this->assertMatchesContract(
+            'PUT',
+            '/v1/installations/{installationId}/preferences',
+            $this->putJson("/v1/installations/{$installationId}/preferences", [
+                'quietHoursStart' => '22:00',
+                'quietHoursEnd' => '07:00',
+            ], ['Authorization' => 'Bearer '.$secret]),
+        );
+    }
+
+    public function test_installation_delete_matches_contract(): void
+    {
+        [$installationId, $secret] = $this->registerInstallationForContract();
+
+        $this->assertMatchesContract(
+            'DELETE',
+            '/v1/installations/{installationId}',
+            $this->deleteJson("/v1/installations/{$installationId}", [], [
+                'Authorization' => 'Bearer '.$secret,
+            ]),
+        );
+    }
+
+    /**
+     * @return array{0: string, 1: string}
+     */
+    private function registerInstallationForContract(): array
+    {
+        $installationId = (string) Str::uuid();
+        $register = $this->postJson('/v1/installations', [
+            'id' => $installationId,
+            'platform' => 'android',
+        ]);
+
+        return [$installationId, (string) $register->json('data.secret')];
     }
 
     private function assertMatchesContract(string $method, string $operationPath, TestResponse $response): void

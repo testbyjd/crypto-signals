@@ -43,3 +43,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Owner-supplied Firebase dev/prod config (see docs/OWNER_INPUTS_REQUIRED.md)
+/android/app/google-services.json
+/lib/firebase_options.dart

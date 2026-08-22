@@ -32,11 +32,17 @@ class PerformanceController extends Controller
             $snapshot = $this->buildPlaceholderSnapshot($range, $marketType);
         }
 
+        $triggered = (int) ($snapshot->triggered_count ?? $snapshot->sample_size);
+        $tp1Eligible = max($triggered, 1);
+        $tp1Hits = (int) ($snapshot->tp1_hits ?? 0);
+
         return response()->json([
             'data' => [
                 'range' => $range,
                 'marketType' => strtolower($marketType),
                 'sampleSize' => $snapshot->sample_size,
+                'publishedCount' => (int) ($snapshot->published_count ?? $snapshot->sample_size),
+                'triggeredCount' => $triggered,
                 'wins' => $snapshot->wins,
                 'losses' => $snapshot->losses,
                 'expired' => $snapshot->expired_count,
@@ -44,6 +50,15 @@ class PerformanceController extends Controller
                 'notTriggered' => $snapshot->not_triggered_count,
                 'ambiguous' => $snapshot->ambiguous_count,
                 'winRate' => $snapshot->win_rate !== null ? number_format((float) $snapshot->win_rate, 4, '.', '') : null,
+                'tp1HitRate' => $triggered > 0
+                    ? number_format($tp1Hits / $triggered, 4, '.', '')
+                    : null,
+                'tp1HitCount' => $tp1Hits,
+                'tp1Eligible' => $triggered,
+                'averageReturn' => $snapshot->average_return !== null
+                    ? number_format((float) $snapshot->average_return, 4, '.', '')
+                    : null,
+                'maxLosingStreak' => (int) ($snapshot->max_losing_streak ?? 0),
                 'methodologyVersion' => $snapshot->methodology_version,
                 'exclusionsNote' => self::EXCLUSIONS_NOTE,
                 'calculatedAt' => $snapshot->calculated_at->utc()->toIso8601String(),
