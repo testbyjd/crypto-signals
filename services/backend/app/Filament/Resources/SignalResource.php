@@ -36,7 +36,9 @@ class SignalResource extends Resource
             ->schema([
                 Forms\Components\Select::make('instrument_id')
                     ->relationship('instrument', 'symbol', fn (Builder $query) => $query->with('exchange'))
-                    ->getOptionLabelFromRecordUsing(fn ($record) => "{$record->symbol} ({$record->market_type->value})")
+                    ->getOptionLabelFromRecordUsing(
+                        fn ($record) => $record->symbol.' ('.($record->market_type?->value ?? 'UNCLASSIFIED').')',
+                    )
                     ->searchable()
                     ->required()
                     ->disabled(fn (?Signal $record) => $record?->isPublished() ?? false),

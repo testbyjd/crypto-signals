@@ -114,7 +114,7 @@ Stage 4 defects fixed during API verification: home ticker duplicate symbols; un
 - Text and semantic token pairs were checked at WCAG AA contrast; selected teal/magenta controls use dark `#070B12` labels.
 - Positive/negative states retain explicit signs, arrows, labels, and icons; magenta is brand emphasis only and is never used for loss/short/stop semantics.
 - Signal detail charts use an in-repository `CustomPainter`; no chart/runtime/telemetry dependency was added.
-- The live signal-detail API has no separate current-price field and performance aggregates have no market-type split. The UI labels the latest recorded lifecycle price honestly and does not infer a spot/futures breakdown.
+- The live signal-detail API has no separate current-price field. The UI labels the latest recorded lifecycle price honestly; Spot/Futures performance now comes from canonical API aggregates rather than inference from recent rows.
 - Launcher, splash, in-app, and Play icon assets are rendered from `brand/source_logo.ai`; the legacy placeholder store artwork was removed.
 
 ## OHLC market-data pass (2026-08-23)
@@ -124,3 +124,13 @@ Stage 4 defects fixed during API verification: home ticker duplicate symbols; un
 - Signal Detail uses an interactive in-repository `CustomPainter` candlestick/volume chart with entry, every target, stop, last candle price, and lifecycle timestamps. The setup-level diagram remains the visibly labelled unavailable/incomplete fallback.
 - No mobile chart dependency or telemetry SDK was added.
 - Backend Pint and PHPUnit pass (67 tests, 64 passed, 3 skipped, 233 assertions). Flutter/Dart commands were intentionally not run in this sandbox per owner instruction.
+
+## Performance market-type pass (2026-08-23)
+
+- The headline, Spot, and Futures aggregates now share one range-scoped aggregation path for metrics, outcome distribution, and closed records used by performance curves.
+- Market type is derived from each published signal's instrument. Genuinely unclassified legacy records remain in the overall aggregate, are reported separately, and are excluded from both market segments without a fallback classification.
+- Each segment carries its own date bounds, sample counts, ambiguous count, methodology version, API-served exclusions note, and a minimum-completed-setups threshold.
+- The minimum is 5 decided setups (wins plus headline losses, with ambiguous counted once as a conservative loss). Smaller segments are explicitly labelled `Insufficient data`; counts remain visible.
+- All four ranges now rebuild `ALL`, `SPOT`, and `FUTURES` snapshots, including all-time segment snapshots.
+- The mobile Performance screen uses the API segment contract for a compact Spot/Futures comparison and preserves explicit semantic win/loss labels at the 1.6x app text-scale clamp.
+- Backend PHPUnit passes (73 tests: 70 passed, 3 skipped; 305 assertions). Backend Pint `--test` passes. Flutter/Dart commands were intentionally not run per owner instruction.

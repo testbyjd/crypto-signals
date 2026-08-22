@@ -547,7 +547,7 @@ class _SignalHero extends StatelessWidget {
                     Text(signal.instrument.pairLabel, style: Theme.of(context).textTheme.displaySmall),
                     const SizedBox(height: 3),
                     Text(
-                      '${signal.instrument.exchange.toUpperCase()} · ${signal.instrument.marketType.label.toUpperCase()} · ${signal.timeframe}',
+                      '${signal.instrument.exchange.toUpperCase()} · ${(signal.instrument.marketType?.label ?? 'Unclassified').toUpperCase()} · ${signal.timeframe}',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
@@ -632,7 +632,11 @@ class _PublishedSnapshot extends StatelessWidget {
           const SizedBox(height: 15),
           MetricRow(label: 'Published', value: formatLocalTimestamp(summary.publishedAt)),
           const SizedBox(height: 10),
-          MetricRow(label: 'Exchange / market', value: '${summary.instrument.exchange} · ${summary.instrument.marketType.label}'),
+          MetricRow(
+            label: 'Exchange / market',
+            value:
+                '${summary.instrument.exchange} · ${summary.instrument.marketType?.label ?? 'Unclassified'}',
+          ),
           const SizedBox(height: 10),
           MetricRow(label: 'Entry zone', value: summary.entryZoneLabel),
           const SizedBox(height: 10),

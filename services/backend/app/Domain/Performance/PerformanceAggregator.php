@@ -5,10 +5,19 @@ namespace App\Domain\Performance;
 use App\Domain\Shared\Enums\MarketType;
 use App\Models\PerformanceSnapshot;
 use App\Models\Signal;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 class PerformanceAggregator
 {
+    public const METHODOLOGY_VERSION = '1.0';
+
+    /**
+     * A rate based on fewer than five decided setups is presented as
+     * insufficient, while the underlying counts remain visible.
+     */
+    public const MINIMUM_COMPLETED_SETUPS = 5;
+
     /** @var array<string, int> */
     public const RANGE_DAYS = [
         '7d' => 7,
@@ -23,30 +32,119 @@ class PerformanceAggregator
     {
         $snapshots = [];
 
-        foreach (array_keys(self::RANGE_DAYS) as $rangeKey) {
-            foreach (['ALL', MarketType::Spot->value, MarketType::Futures->value] as $marketFilter) {
-                $snapshots[] = $this->rebuildRange($rangeKey, $marketFilter);
+        foreach ([...array_keys(self::RANGE_DAYS), 'all'] as $rangeKey) {
+            foreach ($this->aggregateRangeSet($rangeKey) as $aggregate) {
+                $snapshots[] = $this->storeSnapshot($aggregate);
             }
         }
-
-        $snapshots[] = $this->rebuildRange('all', 'ALL');
 
         return $snapshots;
     }
 
     public function rebuildRange(string $rangeKey, string $marketTypeFilter = 'ALL'): PerformanceSnapshot
     {
-        $signals = $this->signalsForRange($rangeKey, $marketTypeFilter);
+        $normalizedFilter = strtoupper($marketTypeFilter);
+        $aggregate = $this->aggregateRangeSet($rangeKey)[$normalizedFilter]
+            ?? $this->aggregateSignals(
+                $this->signalsForRange($rangeKey, $normalizedFilter),
+                $rangeKey,
+                $normalizedFilter,
+                CarbonImmutable::instance(now())->utc(),
+            );
+
+        return $this->storeSnapshot($aggregate);
+    }
+
+    /**
+     * Build the headline aggregate and both market segments from one
+     * range-scoped source collection. Records without a trustworthy market
+     * type remain in ALL and are not assigned to either segment.
+     *
+     * @return array<string, PerformanceAggregate>
+     */
+    public function aggregateRangeSet(
+        string $rangeKey,
+        ?CarbonImmutable $calculatedAt = null,
+    ): array {
+        $calculatedAt ??= CarbonImmutable::instance(now())->utc();
+        $signals = $this->signalsForRange($rangeKey, 'ALL', $calculatedAt);
+
+        $aggregates = [];
+        foreach (['ALL', MarketType::Spot->value, MarketType::Futures->value] as $marketFilter) {
+            $segmentSignals = $marketFilter === 'ALL'
+                ? $signals
+                : $signals
+                    ->filter(fn (Signal $signal): bool => $this->marketTypeFor($signal)?->value === $marketFilter)
+                    ->values();
+
+            $aggregates[$marketFilter] = $this->aggregateSignals(
+                $segmentSignals,
+                $rangeKey,
+                $marketFilter,
+                $calculatedAt,
+            );
+        }
+
+        return $aggregates;
+    }
+
+    /**
+     * @param  Collection<int, Signal>  $signals
+     */
+    public function aggregateSignals(
+        Collection $signals,
+        string $rangeKey,
+        string $marketTypeFilter,
+        CarbonImmutable $calculatedAt,
+    ): PerformanceAggregate {
         $metrics = $this->calculateMetrics($signals);
+        $closedSignals = $signals
+            ->filter(fn (Signal $signal): bool => $signal->status->isClosed())
+            ->sortByDesc(fn (Signal $signal) => $signal->closed_at ?? $signal->updated_at)
+            ->values();
+        $ambiguous = (int) $metrics['ambiguous_count'];
+        $rangeStart = $rangeKey === 'all'
+            ? $signals
+                ->pluck('published_at')
+                ->filter()
+                ->min()
+            : $calculatedAt->subDays(self::RANGE_DAYS[$rangeKey] ?? self::RANGE_DAYS['30d']);
+
+        if ($rangeStart !== null && ! $rangeStart instanceof CarbonImmutable) {
+            $rangeStart = CarbonImmutable::instance($rangeStart);
+        }
+
+        return new PerformanceAggregate(
+            rangeKey: $rangeKey,
+            marketTypeFilter: $marketTypeFilter,
+            metrics: $metrics,
+            outcomeDistribution: [
+                SignalOutcome::Win->value => (int) $metrics['wins'],
+                SignalOutcome::Loss->value => max((int) $metrics['losses'] - $ambiguous, 0),
+                SignalOutcome::Ambiguous->value => $ambiguous,
+                SignalOutcome::Expired->value => (int) $metrics['expired_count'],
+                SignalOutcome::Cancelled->value => (int) $metrics['cancelled_count'],
+                SignalOutcome::NotTriggered->value => (int) $metrics['not_triggered_count'],
+            ],
+            closedSignals: $closedSignals,
+            rangeStart: $rangeStart,
+            rangeEnd: $calculatedAt,
+            minimumCompletedSetups: self::MINIMUM_COMPLETED_SETUPS,
+        );
+    }
+
+    private function storeSnapshot(PerformanceAggregate $aggregate): PerformanceSnapshot
+    {
+        $metrics = $aggregate->metrics;
 
         return PerformanceSnapshot::query()->updateOrCreate(
             [
-                'range_key' => $rangeKey,
-                'market_type_filter' => $marketTypeFilter,
+                'range_key' => $aggregate->rangeKey,
+                'market_type_filter' => $aggregate->marketTypeFilter,
             ],
             array_merge($metrics, [
-                'methodology_version' => '1.0',
-                'calculated_at' => now(),
+                'methodology_version' => self::METHODOLOGY_VERSION,
+                'calculated_at' => $aggregate->rangeEnd,
             ]),
         );
     }
@@ -54,15 +152,19 @@ class PerformanceAggregator
     /**
      * @return Collection<int, Signal>
      */
-    public function signalsForRange(string $rangeKey, string $marketTypeFilter): Collection
-    {
+    public function signalsForRange(
+        string $rangeKey,
+        string $marketTypeFilter,
+        ?CarbonImmutable $calculatedAt = null,
+    ): Collection {
+        $calculatedAt ??= CarbonImmutable::instance(now())->utc();
         $query = Signal::query()
             ->with(['instrument.exchange', 'targets', 'events'])
             ->whereNotNull('published_at');
 
         if ($rangeKey !== 'all') {
             $days = self::RANGE_DAYS[$rangeKey] ?? 30;
-            $query->where('published_at', '>=', now()->subDays($days));
+            $query->where('published_at', '>=', $calculatedAt->subDays($days));
         }
 
         if ($marketTypeFilter !== 'ALL') {
@@ -70,6 +172,17 @@ class PerformanceAggregator
         }
 
         return $query->get();
+    }
+
+    public function marketTypeFor(Signal $signal): ?MarketType
+    {
+        $rawMarketType = $signal->instrument?->getRawOriginal('market_type');
+
+        if (! is_string($rawMarketType) || $rawMarketType === '') {
+            return null;
+        }
+
+        return MarketType::tryFrom(strtoupper($rawMarketType));
     }
 
     /**

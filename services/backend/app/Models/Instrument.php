@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Domain\Shared\Enums\MarketType;
+use App\Domain\Signals\Exceptions\ImmutablePublishedSignalException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -27,6 +28,19 @@ class Instrument extends Model
             'market_type' => MarketType::class,
             'enabled' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::updating(function (Instrument $instrument): void {
+            if (! $instrument->isDirty('market_type')) {
+                return;
+            }
+
+            if ($instrument->signals()->whereNotNull('published_at')->exists()) {
+                throw ImmutablePublishedSignalException::forField('instrument.market_type');
+            }
+        });
     }
 
     public function exchange(): BelongsTo

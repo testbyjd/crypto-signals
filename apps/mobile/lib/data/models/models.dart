@@ -11,7 +11,7 @@ class Instrument {
 
   final String symbol;
   final String exchange;
-  final MarketType marketType;
+  final MarketType? marketType;
   final String baseAsset;
   final String quoteAsset;
 
@@ -316,16 +316,61 @@ class ClosedSignalOutcome {
   final String slug;
   final String pairLabel;
   final SignalDirection direction;
-  final MarketType marketType;
+  /// Null means the published record has no trustworthy instrument market
+  /// type. It must not be assigned to a market segment.
+  final MarketType? marketType;
   final SignalOutcome outcome;
   final DateTime closedAt;
   final String normalizedReturn;
+}
+
+class MarketTypePerformanceSegment {
+  const MarketTypePerformanceSegment({
+    required this.rangeLabel,
+    required this.rangeStart,
+    required this.rangeEnd,
+    required this.marketType,
+    required this.totalPublished,
+    required this.triggeredCount,
+    required this.completedCount,
+    required this.minimumCompletedSetups,
+    required this.sufficientData,
+    required this.wins,
+    required this.losses,
+    required this.ambiguousCount,
+    required this.winRate,
+    required this.averageReturn,
+    required this.outcomeDistribution,
+    required this.closedRecords,
+    required this.methodologyVersion,
+    required this.exclusionsNote,
+  });
+
+  final String rangeLabel;
+  final DateTime? rangeStart;
+  final DateTime rangeEnd;
+  final MarketType marketType;
+  final int totalPublished;
+  final int triggeredCount;
+  final int completedCount;
+  final int minimumCompletedSetups;
+  final bool sufficientData;
+  final int wins;
+  final int losses;
+  final int ambiguousCount;
+  final double? winRate;
+  final double? averageReturn;
+  final Map<SignalOutcome, int> outcomeDistribution;
+  final List<ClosedSignalOutcome> closedRecords;
+  final String methodologyVersion;
+  final String exclusionsNote;
 }
 
 class PerformanceMetrics {
   const PerformanceMetrics({
     required this.rangeLabel,
     required this.triggeredCount,
+    required this.completedCount,
     required this.totalPublished,
     required this.wins,
     required this.losses,
@@ -338,12 +383,16 @@ class PerformanceMetrics {
     required this.outcomeDistribution,
     required this.targetHitRates,
     required this.closedRecords,
+    required this.marketTypeSegments,
+    required this.unclassifiedPublishedCount,
+    required this.unclassifiedClosedCount,
     required this.methodologyVersion,
     required this.exclusionsNote,
   });
 
   final String rangeLabel;
   final int triggeredCount;
+  final int completedCount;
   final int totalPublished;
   final int wins;
   final int losses;
@@ -356,6 +405,9 @@ class PerformanceMetrics {
   final Map<SignalOutcome, int> outcomeDistribution;
   final Map<String, double> targetHitRates;
   final List<ClosedSignalOutcome> closedRecords;
+  final List<MarketTypePerformanceSegment> marketTypeSegments;
+  final int unclassifiedPublishedCount;
+  final int unclassifiedClosedCount;
 
   List<ClosedSignalOutcome> get returnRecords => closedRecords
       .where((record) => record.normalizedReturn != '—')

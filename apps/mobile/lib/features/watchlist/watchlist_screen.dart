@@ -68,7 +68,9 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
                             contentPadding: EdgeInsets.zero,
                             leading: CoinAvatar(symbol: instrument.symbol, size: 38),
                             title: Text(instrument.pairLabel),
-                            subtitle: Text('${instrument.exchange} · ${instrument.marketType.label}'),
+                            subtitle: Text(
+                              '${instrument.exchange} · ${instrument.marketType?.label ?? 'Unclassified'}',
+                            ),
                             trailing: const Icon(Icons.add_circle_outline, color: AppColors.brandTealBright),
                             onTap: () {
                               ref.read(watchlistItemsStateProvider.notifier).addInstrument(instrument);

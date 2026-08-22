@@ -289,7 +289,7 @@ class _FeaturedSetup extends StatelessWidget {
                   children: [
                     Text(signal.instrument.pairLabel, style: Theme.of(context).textTheme.titleLarge),
                     Text(
-                      '${signal.instrument.exchange} · ${signal.instrument.marketType.label} · ${signal.timeframe}',
+                      '${signal.instrument.exchange} · ${signal.instrument.marketType?.label ?? 'Unclassified'} · ${signal.timeframe}',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],

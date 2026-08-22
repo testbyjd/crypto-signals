@@ -88,6 +88,19 @@ class ImmutablePublishedSignalTest extends TestCase
         ]);
     }
 
+    public function test_market_type_on_a_published_signals_instrument_cannot_be_changed(): void
+    {
+        $admin = User::factory()->create(['role' => AdminRole::SuperAdmin]);
+        $signal = $this->createDraftSignal();
+
+        app(SignalPublishService::class)->publish($signal->fresh('targets'), $admin);
+
+        $this->expectException(ImmutablePublishedSignalException::class);
+        $signal->instrument()->firstOrFail()->update([
+            'market_type' => MarketType::Spot,
+        ]);
+    }
+
     private function createDraftSignal(): Signal
     {
         $exchange = Exchange::query()->create([

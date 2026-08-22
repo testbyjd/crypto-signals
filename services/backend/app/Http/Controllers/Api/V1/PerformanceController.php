@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Domain\Performance\PerformanceAggregate;
 use App\Domain\Performance\PerformanceAggregator;
 use App\Domain\Performance\SignalOutcomeClassifier;
 use App\Http\Controllers\Controller;
 use App\Models\Signal;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -31,65 +33,101 @@ class PerformanceController extends Controller
             ? $marketType
             : 'ALL';
 
-        // Every value in this trust surface is calculated from this one
-        // range-filtered collection. Snapshot rows remain available to the
-        // public web page and rebuild command, but the API never mixes a
-        // seeded aggregate with unrelated signal-feed rows.
-        $signals = $aggregator->signalsForRange($range, $marketType);
-        $metrics = $aggregator->calculateMetrics($signals);
-        $triggered = (int) $metrics['triggered_count'];
-        $tp1Hits = (int) $metrics['tp1_hits'];
-        $closedRecords = $signals
-            ->filter(fn (Signal $signal) => $signal->status->isClosed())
-            ->sortByDesc(fn (Signal $signal) => $signal->closed_at ?? $signal->updated_at)
-            ->values()
-            ->map(fn (Signal $signal) => $this->closedRecord($signal));
+        // The headline and market segments are partitions of one range-scoped
+        // collection. This keeps their metrics, curves and distributions on
+        // the same canonical aggregation path.
+        $calculatedAt = CarbonImmutable::instance(now())->utc();
+        $aggregates = $aggregator->aggregateRangeSet($range, $calculatedAt);
+        $selected = $aggregates[$marketType];
+        $overall = $aggregates['ALL'];
+        $spot = $aggregates['SPOT'];
+        $futures = $aggregates['FUTURES'];
+        $payload = $this->aggregatePayload($selected, $aggregator);
+        $payload['marketType'] = strtolower($marketType);
+        $payload['unclassifiedPublishedCount'] = max(
+            (int) $overall->metrics['published_count']
+                - (int) $spot->metrics['published_count']
+                - (int) $futures->metrics['published_count'],
+            0,
+        );
+        $payload['unclassifiedClosedCount'] = max(
+            $overall->closedSignals->count()
+                - $spot->closedSignals->count()
+                - $futures->closedSignals->count(),
+            0,
+        );
+        $payload['marketTypeSegments'] = [
+            $this->aggregatePayload($spot, $aggregator),
+            $this->aggregatePayload($futures, $aggregator),
+        ];
 
         return response()->json([
-            'data' => [
-                'range' => $range,
-                'marketType' => strtolower($marketType),
-                'sampleSize' => (int) $metrics['sample_size'],
-                'publishedCount' => (int) $metrics['published_count'],
-                'triggeredCount' => $triggered,
-                'wins' => (int) $metrics['wins'],
-                // Per methodology, ambiguous outcomes are included in the
-                // headline loss count and also exposed separately below.
-                'losses' => (int) $metrics['losses'],
-                'confirmedLosses' => max(
-                    (int) $metrics['losses'] - (int) $metrics['ambiguous_count'],
-                    0,
-                ),
-                'expired' => (int) $metrics['expired_count'],
-                'cancelled' => (int) $metrics['cancelled_count'],
-                'notTriggered' => (int) $metrics['not_triggered_count'],
-                'ambiguous' => (int) $metrics['ambiguous_count'],
-                'winRate' => $metrics['win_rate'],
-                'tp1HitRate' => $triggered > 0
-                    ? number_format($tp1Hits / $triggered, 4, '.', '')
-                    : null,
-                'tp1HitCount' => $tp1Hits,
-                'tp1Eligible' => $triggered,
-                'tp2HitCount' => (int) $metrics['tp2_hits'],
-                'tp3HitCount' => (int) $metrics['tp3_hits'],
-                'averageReturn' => $metrics['average_return'],
-                'medianReturn' => $metrics['median_return'],
-                'maxLosingStreak' => (int) $metrics['max_losing_streak'],
-                'closedRecords' => $closedRecords,
-                'methodologyVersion' => '1.0',
-                'exclusionsNote' => self::EXCLUSIONS_NOTE,
-                'calculatedAt' => now()->utc()->toIso8601String(),
-            ],
+            'data' => $payload,
             'meta' => [
-                'serverTime' => now()->utc()->toIso8601String(),
+                'serverTime' => $calculatedAt->toIso8601String(),
             ],
         ]);
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    private function aggregatePayload(
+        PerformanceAggregate $aggregate,
+        PerformanceAggregator $aggregator,
+    ): array {
+        $metrics = $aggregate->metrics;
+        $triggered = (int) $metrics['triggered_count'];
+        $tp1Hits = (int) $metrics['tp1_hits'];
+
+        return [
+            'range' => $aggregate->rangeKey,
+            'rangeStart' => $aggregate->rangeStart?->utc()->toIso8601String(),
+            'rangeEnd' => $aggregate->rangeEnd->utc()->toIso8601String(),
+            'marketType' => $aggregate->marketTypeFilter,
+            'sampleSize' => (int) $metrics['sample_size'],
+            'publishedCount' => (int) $metrics['published_count'],
+            'triggeredCount' => $triggered,
+            'completedCount' => $aggregate->completedCount(),
+            'minimumCompletedSetups' => $aggregate->minimumCompletedSetups,
+            'sufficientData' => $aggregate->hasSufficientData(),
+            'wins' => (int) $metrics['wins'],
+            // Per methodology, ambiguous outcomes are included in the
+            // headline loss count and also exposed separately below.
+            'losses' => (int) $metrics['losses'],
+            'confirmedLosses' => max(
+                (int) $metrics['losses'] - (int) $metrics['ambiguous_count'],
+                0,
+            ),
+            'expired' => (int) $metrics['expired_count'],
+            'cancelled' => (int) $metrics['cancelled_count'],
+            'notTriggered' => (int) $metrics['not_triggered_count'],
+            'ambiguous' => (int) $metrics['ambiguous_count'],
+            'outcomeDistribution' => $aggregate->outcomeDistribution,
+            'winRate' => $metrics['win_rate'],
+            'tp1HitRate' => $triggered > 0
+                ? number_format($tp1Hits / $triggered, 4, '.', '')
+                : null,
+            'tp1HitCount' => $tp1Hits,
+            'tp1Eligible' => $triggered,
+            'tp2HitCount' => (int) $metrics['tp2_hits'],
+            'tp3HitCount' => (int) $metrics['tp3_hits'],
+            'averageReturn' => $metrics['average_return'],
+            'medianReturn' => $metrics['median_return'],
+            'maxLosingStreak' => (int) $metrics['max_losing_streak'],
+            'closedRecords' => $aggregate->closedSignals
+                ->map(fn (Signal $signal): array => $this->closedRecord($signal, $aggregator))
+                ->values(),
+            'methodologyVersion' => PerformanceAggregator::METHODOLOGY_VERSION,
+            'exclusionsNote' => self::EXCLUSIONS_NOTE,
+            'calculatedAt' => $aggregate->rangeEnd->utc()->toIso8601String(),
+        ];
+    }
+
+    /**
      * @return array<string, string|null>
      */
-    private function closedRecord(Signal $signal): array
+    private function closedRecord(Signal $signal, PerformanceAggregator $aggregator): array
     {
         $instrument = $signal->instrument;
 
@@ -97,7 +135,7 @@ class PerformanceController extends Controller
             'slug' => $signal->public_slug,
             'pairLabel' => $instrument->base_asset.'/'.$instrument->quote_asset,
             'direction' => $signal->direction->value,
-            'marketType' => $instrument->market_type->value,
+            'marketType' => $aggregator->marketTypeFor($signal)?->value,
             'outcome' => SignalOutcomeClassifier::classify($signal)->value,
             'closedAt' => ($signal->closed_at ?? $signal->updated_at)->utc()->toIso8601String(),
             'normalizedReturn' => SignalOutcomeClassifier::normalizedReturn($signal),

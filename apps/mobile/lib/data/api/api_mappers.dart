@@ -31,11 +31,15 @@ String _requiredCandleDecimal(Map<String, dynamic> json, String field) {
   return value;
 }
 
-MarketType parseMarketType(String? value) {
-  return MarketType.values.firstWhere(
-    (item) => item.apiValue == (value ?? '').toUpperCase(),
-    orElse: () => MarketType.spot,
-  );
+MarketType? parseNullableMarketType(String? value) {
+  final normalized = value?.toUpperCase();
+  if (normalized == null || normalized.isEmpty) return null;
+
+  for (final marketType in MarketType.values) {
+    if (marketType.apiValue == normalized) return marketType;
+  }
+
+  return null;
 }
 
 SignalDirection parseDirection(String? value) {
@@ -108,7 +112,7 @@ ServiceHealth deriveMarketFreshness({
 
 Instrument mapInstrument(Map<String, dynamic> json) {
   final symbol = json['symbol'] as String? ?? '';
-  final marketType = parseMarketType(json['marketType'] as String?);
+  final marketType = parseNullableMarketType(json['marketType'] as String?);
   final parts = _splitSymbol(symbol);
   return Instrument(
     symbol: symbol,
@@ -317,10 +321,90 @@ ClosedSignalOutcome mapPerformanceClosedRecord(Map<String, dynamic> json) {
     slug: json['slug'] as String? ?? '',
     pairLabel: json['pairLabel'] as String? ?? '',
     direction: parseDirection(json['direction'] as String?),
-    marketType: parseMarketType(json['marketType'] as String?),
+    marketType: parseNullableMarketType(json['marketType'] as String?),
     outcome: parseSignalOutcome(json['outcome'] as String?),
     closedAt: parseUtcTimestamp(json['closedAt'] as String?),
     normalizedReturn: displayReturn,
+  );
+}
+
+Map<SignalOutcome, int> _mapPerformanceOutcomeDistribution(
+  Map<String, dynamic> json, {
+  required int wins,
+  required int confirmedLosses,
+  required int expired,
+  required int cancelled,
+  required int notTriggered,
+  required int ambiguous,
+}) {
+  final distribution =
+      json['outcomeDistribution'] as Map<String, dynamic>? ?? const {};
+
+  return {
+    SignalOutcome.win: distribution['WIN'] as int? ?? wins,
+    SignalOutcome.loss: distribution['LOSS'] as int? ?? confirmedLosses,
+    SignalOutcome.expired: distribution['EXPIRED'] as int? ?? expired,
+    SignalOutcome.cancelled:
+        distribution['CANCELLED'] as int? ?? cancelled,
+    SignalOutcome.notTriggered:
+        distribution['NOT_TRIGGERED'] as int? ?? notTriggered,
+    SignalOutcome.ambiguous:
+        distribution['AMBIGUOUS'] as int? ?? ambiguous,
+  };
+}
+
+MarketTypePerformanceSegment? mapMarketTypePerformanceSegment(
+  Map<String, dynamic> json,
+) {
+  final marketType = parseNullableMarketType(json['marketType'] as String?);
+  final rangeEnd = parseNullableUtcTimestamp(json['rangeEnd']);
+  final minimumCompletedSetups = json['minimumCompletedSetups'] as int?;
+  if (marketType == null ||
+      rangeEnd == null ||
+      minimumCompletedSetups == null) {
+    return null;
+  }
+
+  final wins = json['wins'] as int? ?? 0;
+  final headlineLosses = json['losses'] as int? ?? 0;
+  final expired = json['expired'] as int? ?? 0;
+  final cancelled = json['cancelled'] as int? ?? 0;
+  final notTriggered = json['notTriggered'] as int? ?? 0;
+  final ambiguous = json['ambiguous'] as int? ?? 0;
+  final confirmedLosses = json['confirmedLosses'] as int? ??
+      (headlineLosses - ambiguous).clamp(0, headlineLosses).toInt();
+
+  return MarketTypePerformanceSegment(
+    rangeLabel: json['range'] as String? ?? '',
+    rangeStart: parseNullableUtcTimestamp(json['rangeStart']),
+    rangeEnd: rangeEnd,
+    marketType: marketType,
+    totalPublished:
+        json['publishedCount'] as int? ?? json['sampleSize'] as int? ?? 0,
+    triggeredCount: json['triggeredCount'] as int? ?? 0,
+    completedCount: json['completedCount'] as int? ?? 0,
+    minimumCompletedSetups: minimumCompletedSetups,
+    sufficientData: json['sufficientData'] as bool? ?? false,
+    wins: wins,
+    losses: headlineLosses,
+    ambiguousCount: ambiguous,
+    winRate: double.tryParse(json['winRate'] as String? ?? ''),
+    averageReturn: double.tryParse(json['averageReturn'] as String? ?? ''),
+    outcomeDistribution: _mapPerformanceOutcomeDistribution(
+      json,
+      wins: wins,
+      confirmedLosses: confirmedLosses,
+      expired: expired,
+      cancelled: cancelled,
+      notTriggered: notTriggered,
+      ambiguous: ambiguous,
+    ),
+    closedRecords: (json['closedRecords'] as List<dynamic>? ?? [])
+        .whereType<Map<String, dynamic>>()
+        .map(mapPerformanceClosedRecord)
+        .toList(growable: false),
+    methodologyVersion: json['methodologyVersion'] as String? ?? '',
+    exclusionsNote: json['exclusionsNote'] as String? ?? '',
   );
 }
 
@@ -357,6 +441,7 @@ PerformanceMetrics mapPerformanceMetrics(
   return PerformanceMetrics(
     rangeLabel: json['range'] as String? ?? '30d',
     triggeredCount: triggered,
+    completedCount: json['completedCount'] as int? ?? wins + losses,
     totalPublished: published,
     wins: wins,
     losses: losses,
@@ -366,14 +451,15 @@ PerformanceMetrics mapPerformanceMetrics(
     averageReturn: double.tryParse(json['averageReturn'] as String? ?? '') ?? 0,
     maxLosingStreak: json['maxLosingStreak'] as int? ?? 0,
     ambiguousCount: ambiguous,
-    outcomeDistribution: {
-      SignalOutcome.win: wins,
-      SignalOutcome.loss: confirmedLosses,
-      SignalOutcome.expired: expired,
-      SignalOutcome.cancelled: cancelled,
-      SignalOutcome.notTriggered: notTriggered,
-      SignalOutcome.ambiguous: ambiguous,
-    },
+    outcomeDistribution: _mapPerformanceOutcomeDistribution(
+      json,
+      wins: wins,
+      confirmedLosses: confirmedLosses,
+      expired: expired,
+      cancelled: cancelled,
+      notTriggered: notTriggered,
+      ambiguous: ambiguous,
+    ),
     targetHitRates: {
       'TP1': tp1HitRate,
       'TP2': tp1Eligible > 0 ? (json['tp2HitCount'] as int? ?? 0) / tp1Eligible : 0,
@@ -383,6 +469,16 @@ PerformanceMetrics mapPerformanceMetrics(
         .whereType<Map<String, dynamic>>()
         .map(mapPerformanceClosedRecord)
         .toList(growable: false),
+    marketTypeSegments:
+        (json['marketTypeSegments'] as List<dynamic>? ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map(mapMarketTypePerformanceSegment)
+            .whereType<MarketTypePerformanceSegment>()
+            .toList(growable: false),
+    unclassifiedPublishedCount:
+        json['unclassifiedPublishedCount'] as int? ?? 0,
+    unclassifiedClosedCount:
+        json['unclassifiedClosedCount'] as int? ?? 0,
     methodologyVersion: json['methodologyVersion'] as String? ?? '1.0',
     exclusionsNote: json['exclusionsNote'] as String? ?? '',
   );

@@ -6,7 +6,7 @@
     <div class="card">
         <div class="badge">{{ $signal->status->value }}</div>
         <h1>{{ $signal->instrument->symbol }} {{ $signal->direction->value }}</h1>
-        <p class="muted">{{ $signal->instrument->exchange->name }} · {{ $signal->instrument->market_type->value }} · {{ $signal->timeframe }}</p>
+        <p class="muted">{{ $signal->instrument->exchange->name }} · {{ $signal->instrument->market_type?->value ?? 'UNCLASSIFIED' }} · {{ $signal->timeframe }}</p>
         <p><strong>Entry zone:</strong> {{ number_format((float) $signal->entry_min, 2) }} – {{ number_format((float) $signal->entry_max, 2) }}</p>
         <p><strong>Stop loss:</strong> {{ number_format((float) $signal->stop_loss, 2) }}</p>
         <p><strong>Targets:</strong>

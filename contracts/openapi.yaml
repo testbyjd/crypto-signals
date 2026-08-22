@@ -157,6 +157,7 @@ paths:
           in: query
           schema:
             type: string
+            enum: [all, spot, futures]
             example: all
       responses:
         '200':
@@ -489,6 +490,7 @@ components:
               type: string
             marketType:
               type: string
+              nullable: true
               enum: [SPOT, FUTURES]
             timeframe:
               type: string
@@ -668,6 +670,8 @@ components:
           type: string
         marketType:
           type: string
+          nullable: true
+          enum: [SPOT, FUTURES]
     SignalSummary:
       type: object
       required:
@@ -775,86 +779,185 @@ components:
       required: [data, meta]
       properties:
         data:
-          type: object
-          required:
-            - range
-            - marketType
-            - sampleSize
-            - wins
-            - losses
-            - confirmedLosses
-            - expired
-            - cancelled
-            - notTriggered
-            - ambiguous
-            - methodologyVersion
-            - exclusionsNote
-            - calculatedAt
-            - closedRecords
-          properties:
-            range:
-              type: string
-            marketType:
-              type: string
-            sampleSize:
-              type: integer
-            wins:
-              type: integer
-            losses:
-              type: integer
-              description: Headline losses, including ambiguous outcomes per methodology.
-            confirmedLosses:
-              type: integer
-              description: Loss outcomes excluding separately reported ambiguous outcomes.
-            expired:
-              type: integer
-            cancelled:
-              type: integer
-            notTriggered:
-              type: integer
-            ambiguous:
-              type: integer
-            winRate:
-              type: string
-              nullable: true
-            publishedCount:
-              type: integer
-            triggeredCount:
-              type: integer
-            tp1HitRate:
-              type: string
-              nullable: true
-            tp1HitCount:
-              type: integer
-            tp1Eligible:
-              type: integer
-            tp2HitCount:
-              type: integer
-            tp3HitCount:
-              type: integer
-            averageReturn:
-              type: string
-              nullable: true
-            medianReturn:
-              type: string
-              nullable: true
-            maxLosingStreak:
-              type: integer
-            closedRecords:
-              type: array
-              description: Range-filtered records used by the aggregates and performance curve.
-              items:
-                $ref: '#/components/schemas/PerformanceClosedRecord'
-            methodologyVersion:
-              type: string
-            exclusionsNote:
-              type: string
-              description: Required disclosure of what headline performance excludes (PROJECT_MASTER_SPEC 5.5).
-            calculatedAt:
-              type: string
-              format: date-time
+          allOf:
+            - $ref: '#/components/schemas/PerformanceAggregate'
+            - type: object
+              required:
+                - unclassifiedPublishedCount
+                - unclassifiedClosedCount
+                - marketTypeSegments
+              properties:
+                unclassifiedPublishedCount:
+                  type: integer
+                  minimum: 0
+                  description: Published records with no trustworthy instrument market type; included in ALL and excluded from segments.
+                unclassifiedClosedCount:
+                  type: integer
+                  minimum: 0
+                  description: Closed records with no trustworthy instrument market type; included in ALL and excluded from segments.
+                marketTypeSegments:
+                  type: array
+                  minItems: 2
+                  maxItems: 2
+                  description: Canonical SPOT and FUTURES aggregates for the requested range.
+                  items:
+                    $ref: '#/components/schemas/PerformanceAggregate'
         meta:
           $ref: '#/components/schemas/Meta'
+    PerformanceAggregate:
+      type: object
+      required:
+        - range
+        - rangeStart
+        - rangeEnd
+        - marketType
+        - sampleSize
+        - publishedCount
+        - triggeredCount
+        - completedCount
+        - minimumCompletedSetups
+        - sufficientData
+        - wins
+        - losses
+        - confirmedLosses
+        - expired
+        - cancelled
+        - notTriggered
+        - ambiguous
+        - outcomeDistribution
+        - winRate
+        - tp1HitRate
+        - tp1HitCount
+        - tp1Eligible
+        - tp2HitCount
+        - tp3HitCount
+        - averageReturn
+        - medianReturn
+        - maxLosingStreak
+        - closedRecords
+        - methodologyVersion
+        - exclusionsNote
+        - calculatedAt
+      properties:
+        range:
+          type: string
+          enum: [7d, 30d, 90d, all]
+        rangeStart:
+          type: string
+          format: date-time
+          nullable: true
+        rangeEnd:
+          type: string
+          format: date-time
+        marketType:
+          type: string
+          enum: [ALL, SPOT, FUTURES, all, spot, futures]
+        sampleSize:
+          type: integer
+          minimum: 0
+        publishedCount:
+          type: integer
+          minimum: 0
+        triggeredCount:
+          type: integer
+          minimum: 0
+        completedCount:
+          type: integer
+          minimum: 0
+          description: Decided setups in the win-rate denominator; ambiguous outcomes count once as headline losses.
+        minimumCompletedSetups:
+          type: integer
+          minimum: 1
+          description: API-owned threshold below which a segment must be presented as Insufficient data.
+        sufficientData:
+          type: boolean
+        wins:
+          type: integer
+          minimum: 0
+        losses:
+          type: integer
+          minimum: 0
+          description: Headline losses, including ambiguous outcomes per methodology.
+        confirmedLosses:
+          type: integer
+          minimum: 0
+          description: Loss outcomes excluding separately reported ambiguous outcomes.
+        expired:
+          type: integer
+          minimum: 0
+        cancelled:
+          type: integer
+          minimum: 0
+        notTriggered:
+          type: integer
+          minimum: 0
+        ambiguous:
+          type: integer
+          minimum: 0
+        outcomeDistribution:
+          $ref: '#/components/schemas/PerformanceOutcomeDistribution'
+        winRate:
+          type: string
+          nullable: true
+        tp1HitRate:
+          type: string
+          nullable: true
+        tp1HitCount:
+          type: integer
+          minimum: 0
+        tp1Eligible:
+          type: integer
+          minimum: 0
+        tp2HitCount:
+          type: integer
+          minimum: 0
+        tp3HitCount:
+          type: integer
+          minimum: 0
+        averageReturn:
+          type: string
+          nullable: true
+        medianReturn:
+          type: string
+          nullable: true
+        maxLosingStreak:
+          type: integer
+          minimum: 0
+        closedRecords:
+          type: array
+          description: Range- and market-filtered records used by this aggregate's curve and outcome distribution.
+          items:
+            $ref: '#/components/schemas/PerformanceClosedRecord'
+        methodologyVersion:
+          type: string
+        exclusionsNote:
+          type: string
+          description: Required API-served disclosure of what headline performance excludes (PROJECT_MASTER_SPEC 5.5).
+        calculatedAt:
+          type: string
+          format: date-time
+    PerformanceOutcomeDistribution:
+      type: object
+      required: [WIN, LOSS, AMBIGUOUS, EXPIRED, CANCELLED, NOT_TRIGGERED]
+      properties:
+        WIN:
+          type: integer
+          minimum: 0
+        LOSS:
+          type: integer
+          minimum: 0
+        AMBIGUOUS:
+          type: integer
+          minimum: 0
+        EXPIRED:
+          type: integer
+          minimum: 0
+        CANCELLED:
+          type: integer
+          minimum: 0
+        NOT_TRIGGERED:
+          type: integer
+          minimum: 0
     PerformanceClosedRecord:
       type: object
       required: [slug, pairLabel, direction, marketType, outcome, closedAt, normalizedReturn]
@@ -868,6 +971,7 @@ components:
           enum: [LONG, SHORT]
         marketType:
           type: string
+          nullable: true
           enum: [SPOT, FUTURES]
         outcome:
           type: string

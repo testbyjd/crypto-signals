@@ -84,6 +84,24 @@ class OpenApiContractTest extends TestCase
         $this->assertMatchesContract('GET', '/v1/performance', $this->getJson('/v1/performance'));
     }
 
+    public function test_spot_performance_breakdown_matches_contract(): void
+    {
+        $this->assertMatchesContract(
+            'GET',
+            '/v1/performance',
+            $this->getJson('/v1/performance?range=all&market_type=spot'),
+        );
+    }
+
+    public function test_futures_performance_breakdown_matches_contract(): void
+    {
+        $this->assertMatchesContract(
+            'GET',
+            '/v1/performance',
+            $this->getJson('/v1/performance?range=all&market_type=futures'),
+        );
+    }
+
     public function test_market_tickers_matches_contract(): void
     {
         $this->assertMatchesContract(

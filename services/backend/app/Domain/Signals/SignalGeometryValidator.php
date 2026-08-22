@@ -67,6 +67,14 @@ class SignalGeometryValidator
 
     public function validatePublishedSignal(Signal $signal): void
     {
+        $signal->loadMissing('instrument');
+        if ($signal->instrument?->market_type === null) {
+            throw new SignalValidationException(
+                'Signal validation failed.',
+                ['instrument' => 'A classified market type is required for new publications.'],
+            );
+        }
+
         $targets = $signal->targets->map(fn (SignalTarget $target) => [
             'sequence' => $target->sequence,
             'price' => (string) $target->price,

@@ -71,10 +71,12 @@ class SignalCard extends StatelessWidget {
                 ),
               ),
               StatusBadge(
-                label: signal.instrument.marketType.label,
-                icon: signal.instrument.marketType == MarketType.spot
-                    ? Icons.hexagon_outlined
-                    : Icons.candlestick_chart_outlined,
+                label: signal.instrument.marketType?.label ?? 'Unclassified',
+                icon: switch (signal.instrument.marketType) {
+                  MarketType.spot => Icons.hexagon_outlined,
+                  MarketType.futures => Icons.candlestick_chart_outlined,
+                  null => Icons.help_outline_rounded,
+                },
                 tone: BadgeTone.neutral,
               ),
             ],

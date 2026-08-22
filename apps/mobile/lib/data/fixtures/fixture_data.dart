@@ -549,6 +549,93 @@ const LegalContent fixtureLegalContent = LegalContent(
   supportEmail: 'support@example.com',
 );
 
+const int _fixtureMinimumCompletedSetups = 5;
+const String _performanceExclusionsNote =
+    'Headline performance is calculated without leverage. Fees, spread, '
+    'slippage and funding are not included. Cancelled-before-entry and '
+    'not-triggered setups are excluded from win-rate denominators. '
+    'Ambiguous same-candle outcomes are counted as losses in headline '
+    'metrics and also shown separately.';
+
+MarketTypePerformanceSegment _buildFixtureMarketSegment({
+  required String range,
+  required DateTime cutoff,
+  required MarketType marketType,
+  required List<SignalSummary> includedSignals,
+  required List<ClosedSignalOutcome> closedRecords,
+}) {
+  final segmentSignals = includedSignals
+      .where((signal) => signal.instrument.marketType == marketType)
+      .toList(growable: false);
+  final segmentRecords = closedRecords
+      .where((record) => record.marketType == marketType)
+      .toList(growable: false);
+  final wins = segmentRecords
+      .where((record) => record.outcome == SignalOutcome.win)
+      .length;
+  final confirmedLosses = segmentRecords
+      .where((record) => record.outcome == SignalOutcome.loss)
+      .length;
+  final ambiguous = segmentRecords
+      .where((record) => record.outcome == SignalOutcome.ambiguous)
+      .length;
+  final headlineLosses = confirmedLosses + ambiguous;
+  final completed = wins + headlineLosses;
+  final returns = segmentRecords
+      .map((record) => double.tryParse(
+            record.normalizedReturn.replaceAll('%', '').replaceAll('+', ''),
+          ))
+      .whereType<double>()
+      .toList(growable: false);
+  final publishedDates = segmentSignals
+      .map((signal) => signal.publishedAt)
+      .toList(growable: false)
+    ..sort();
+
+  return MarketTypePerformanceSegment(
+    rangeLabel: range,
+    rangeStart: range == 'all'
+        ? (publishedDates.isEmpty ? null : publishedDates.first)
+        : cutoff,
+    rangeEnd: fixtureReferenceTime,
+    marketType: marketType,
+    totalPublished: segmentSignals.length,
+    triggeredCount: segmentSignals.where((signal) {
+      return signal.status == SignalStatus.entryTriggered ||
+          signal.status == SignalStatus.targetHit ||
+          signal.status == SignalStatus.stopHit ||
+          signal.status == SignalStatus.ambiguous;
+    }).length,
+    completedCount: completed,
+    minimumCompletedSetups: _fixtureMinimumCompletedSetups,
+    sufficientData: completed >= _fixtureMinimumCompletedSetups,
+    wins: wins,
+    losses: headlineLosses,
+    ambiguousCount: ambiguous,
+    winRate: completed > 0 ? wins / completed : null,
+    averageReturn: returns.isEmpty
+        ? null
+        : returns.reduce((left, right) => left + right) / returns.length,
+    outcomeDistribution: {
+      SignalOutcome.win: wins,
+      SignalOutcome.loss: confirmedLosses,
+      SignalOutcome.notTriggered: segmentRecords
+          .where((record) => record.outcome == SignalOutcome.notTriggered)
+          .length,
+      SignalOutcome.expired: segmentRecords
+          .where((record) => record.outcome == SignalOutcome.expired)
+          .length,
+      SignalOutcome.cancelled: segmentRecords
+          .where((record) => record.outcome == SignalOutcome.cancelled)
+          .length,
+      SignalOutcome.ambiguous: ambiguous,
+    },
+    closedRecords: segmentRecords,
+    methodologyVersion: '1.0',
+    exclusionsNote: _performanceExclusionsNote,
+  );
+}
+
 PerformanceMetrics buildFixturePerformance({String range = '30d'}) {
   final cutoff = switch (range) {
     '7d' => fixtureReferenceTime.subtract(const Duration(days: 7)),
@@ -591,6 +678,7 @@ PerformanceMetrics buildFixturePerformance({String range = '30d'}) {
   return PerformanceMetrics(
     rangeLabel: range,
     triggeredCount: triggered,
+    completedCount: wins + losses + ambiguous,
     totalPublished: includedSignals.length,
     wins: wins,
     losses: losses + ambiguous,
@@ -618,13 +706,21 @@ PerformanceMetrics buildFixturePerformance({String range = '30d'}) {
       'TP3': 0,
     },
     closedRecords: closedRecords,
+    marketTypeSegments: MarketType.values
+        .map(
+          (marketType) => _buildFixtureMarketSegment(
+            range: range,
+            cutoff: cutoff,
+            marketType: marketType,
+            includedSignals: includedSignals,
+            closedRecords: closedRecords,
+          ),
+        )
+        .toList(growable: false),
+    unclassifiedPublishedCount: 0,
+    unclassifiedClosedCount: 0,
     methodologyVersion: '1.0',
-    exclusionsNote:
-        'Headline performance is calculated without leverage. Fees, spread, '
-        'slippage and funding are not included. Cancelled-before-entry and '
-        'not-triggered setups are excluded from win-rate denominators. '
-        'Ambiguous same-candle outcomes are counted as losses in headline '
-        'metrics and also shown separately.',
+    exclusionsNote: _performanceExclusionsNote,
   );
 }
 

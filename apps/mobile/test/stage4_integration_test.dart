@@ -24,6 +24,8 @@ void main() {
         'tp1HitRate': '0.3333',
         'averageReturn': '1.2500',
         'maxLosingStreak': 2,
+        'unclassifiedPublishedCount': 0,
+        'unclassifiedClosedCount': 0,
         'closedRecords': [
           {
             'slug': 'btc-win',
@@ -44,6 +46,50 @@ void main() {
             'normalizedReturn': '-1.0000',
           },
         ],
+        'marketTypeSegments': [
+          {
+            'range': '30d',
+            'rangeStart': '2026-07-23T08:00:00Z',
+            'rangeEnd': '2026-08-22T08:00:00Z',
+            'marketType': 'SPOT',
+            'sampleSize': 1,
+            'publishedCount': 1,
+            'triggeredCount': 1,
+            'completedCount': 1,
+            'minimumCompletedSetups': 5,
+            'sufficientData': false,
+            'wins': 1,
+            'losses': 0,
+            'confirmedLosses': 0,
+            'expired': 0,
+            'cancelled': 0,
+            'notTriggered': 0,
+            'ambiguous': 0,
+            'outcomeDistribution': {
+              'WIN': 1,
+              'LOSS': 0,
+              'AMBIGUOUS': 0,
+              'EXPIRED': 0,
+              'CANCELLED': 0,
+              'NOT_TRIGGERED': 0,
+            },
+            'winRate': '1.0000',
+            'averageReturn': '2.5000',
+            'closedRecords': [
+              {
+                'slug': 'btc-win',
+                'pairLabel': 'BTC/USDT',
+                'direction': 'LONG',
+                'marketType': 'SPOT',
+                'outcome': 'WIN',
+                'closedAt': '2026-08-22T08:00:00Z',
+                'normalizedReturn': '2.5000',
+              },
+            ],
+            'methodologyVersion': '1.0',
+            'exclusionsNote': note,
+          },
+        ],
         'methodologyVersion': '1.0',
         'exclusionsNote': note,
       });
@@ -52,6 +98,24 @@ void main() {
       expect(metrics.closedRecords, hasLength(2));
       expect(metrics.returnRecords, hasLength(2));
       expect(metrics.closedRecords.first.marketType, MarketType.spot);
+      expect(metrics.marketTypeSegments, hasLength(1));
+      expect(metrics.marketTypeSegments.first.minimumCompletedSetups, 5);
+      expect(metrics.marketTypeSegments.first.sufficientData, isFalse);
+      expect(metrics.marketTypeSegments.first.closedRecords, hasLength(1));
+    });
+
+    test('does not fabricate a missing performance market type', () {
+      final record = mapPerformanceClosedRecord({
+        'slug': 'legacy-record',
+        'pairLabel': 'BTC/USDT',
+        'direction': 'LONG',
+        'marketType': null,
+        'outcome': 'WIN',
+        'closedAt': '2026-08-22T08:00:00Z',
+        'normalizedReturn': '1.0000',
+      });
+
+      expect(record.marketType, isNull);
     });
 
     test('maps degraded bootstrap health to delayed service state', () {

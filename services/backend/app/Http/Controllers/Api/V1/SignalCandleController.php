@@ -101,7 +101,7 @@ final class SignalCandleController extends Controller
             'data' => [
                 'symbol' => $signal->instrument->symbol,
                 'exchange' => $signal->instrument->exchange->name,
-                'marketType' => $signal->instrument->market_type->value,
+                'marketType' => $signal->instrument->market_type?->value,
                 'timeframe' => $signal->timeframe,
                 'interval' => $interval,
                 'lastPrice' => $last?->close,
@@ -165,7 +165,7 @@ final class SignalCandleController extends Controller
             'data' => [
                 'symbol' => $signal->instrument->symbol,
                 'exchange' => $signal->instrument->exchange->name,
-                'marketType' => $signal->instrument->market_type->value,
+                'marketType' => $signal->instrument->market_type?->value,
                 'timeframe' => $signal->timeframe,
                 'interval' => null,
                 'lastPrice' => null,

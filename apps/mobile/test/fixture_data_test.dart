@@ -18,4 +18,23 @@ void main() {
     expect(series.developmentProvider, isTrue);
     expect(series.freshness, CandleFreshness.fresh);
   });
+
+  test('fixture performance exposes API-owned market segment thresholds', () {
+    final performance = buildFixturePerformance();
+
+    expect(performance.marketTypeSegments, hasLength(2));
+    expect(
+      performance.marketTypeSegments.every(
+        (segment) => segment.minimumCompletedSetups == 5,
+      ),
+      isTrue,
+    );
+    expect(
+      performance.marketTypeSegments.every(
+        (segment) => segment.sufficientData ==
+            (segment.completedCount >= segment.minimumCompletedSetups),
+      ),
+      isTrue,
+    );
+  });
 }

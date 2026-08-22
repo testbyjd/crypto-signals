@@ -81,7 +81,8 @@ final class DeterministicDevelopmentMarketDataProvider implements MarketDataProv
         $cursor = CandleInterval::floor(CarbonImmutable::instance($from), $interval);
         $end = CandleInterval::floor(CarbonImmutable::instance($to), $interval);
         $baseCents = self::BASE_PRICES[$instrument->symbol] ?? 10_000;
-        $symbolSeed = (int) sprintf('%u', crc32($instrument->symbol.'|'.$instrument->market_type->value));
+        $marketType = $instrument->market_type?->value ?? 'UNCLASSIFIED';
+        $symbolSeed = (int) sprintf('%u', crc32($instrument->symbol.'|'.$marketType));
         $movementUnit = max(1, intdiv($baseCents, 10_000));
         $candles = [];
 

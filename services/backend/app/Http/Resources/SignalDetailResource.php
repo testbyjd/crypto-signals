@@ -19,7 +19,7 @@ class SignalDetailResource extends JsonResource
             'instrument' => [
                 'symbol' => $this->instrument->symbol,
                 'exchange' => $this->instrument->exchange->name,
-                'marketType' => $this->instrument->market_type->value,
+                'marketType' => $this->instrument->market_type?->value,
             ],
             'direction' => $this->direction->value,
             'status' => $this->status->value,

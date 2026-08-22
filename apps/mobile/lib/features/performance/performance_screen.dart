@@ -166,7 +166,7 @@ class _PerformanceScreenState extends ConsumerState<PerformanceScreen> {
               const SectionHeader(title: 'Long vs short'),
               _DirectionComparison(outcomes: metrics.closedRecords),
               const SectionHeader(title: 'Spot vs futures'),
-              _MarketTypeComparison(outcomes: metrics.closedRecords),
+              _MarketTypeComparison(metrics: metrics),
               const SectionHeader(title: 'Best & worst recent setup'),
               _BestWorst(outcomes: metrics.returnRecords),
               const SectionHeader(title: 'Recent closed signals'),
@@ -285,7 +285,7 @@ class _RecordHeader extends StatelessWidget {
     return AppCard(
       semanticLabel:
           'Transparent track record, ${metrics.triggeredCount} triggered signals, '
-          '${metrics.totalPublished} published, sample size ${metrics.triggeredCount}, '
+          '${metrics.totalPublished} published, sample size ${metrics.completedCount} completed, '
           '${_dateRangeLabel(metrics.rangeLabel)}, methodology version ${metrics.methodologyVersion}',
       gradient: AppGradients.surfaceGlow,
       borderColor: AppColors.brandPrimary.withValues(alpha: 0.35),
@@ -326,7 +326,8 @@ class _RecordHeader extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${metrics.totalPublished} published · sample n=${metrics.triggeredCount}',
+                      '${metrics.totalPublished} published · '
+                      'sample n=${metrics.completedCount} completed',
                       textAlign: TextAlign.end,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
@@ -369,8 +370,9 @@ class _MetricGrid extends StatelessWidget {
                 title: 'Wins / Losses',
                 value: '${metrics.wins} / ${metrics.losses}',
                 subtitle: metrics.ambiguousCount > 0
-                    ? 'Headline losses include ${metrics.ambiguousCount} ambiguous'
-                    : 'Closed triggered setups',
+                    ? 'n=${metrics.completedCount} · losses include '
+                        '${metrics.ambiguousCount} ambiguous'
+                    : 'Completed sample n=${metrics.completedCount}',
                 icon: Icons.compare_arrows_rounded,
               ),
             ),
@@ -657,81 +659,268 @@ class _DirectionCard extends StatelessWidget {
 }
 
 class _MarketTypeComparison extends StatelessWidget {
-  const _MarketTypeComparison({required this.outcomes});
+  const _MarketTypeComparison({required this.metrics});
 
-  final List<ClosedSignalOutcome> outcomes;
+  final PerformanceMetrics metrics;
 
   @override
   Widget build(BuildContext context) {
-    final spot = outcomes
-        .where((item) => item.marketType == MarketType.spot)
+    final spot = _segmentFor(MarketType.spot);
+    final futures = _segmentFor(MarketType.futures);
+    final availableSegments = [spot, futures]
+        .whereType<MarketTypePerformanceSegment>()
         .toList(growable: false);
-    final futures = outcomes
-        .where((item) => item.marketType == MarketType.futures)
-        .toList(growable: false);
-    return Row(
-      children: [
-        Expanded(
-          child: _MarketTypeCard(
-            label: 'SPOT',
-            icon: Icons.hexagon_outlined,
-            outcomes: spot,
-          ),
+
+    if (availableSegments.isEmpty) {
+      return const AppCard(
+        semanticLabel: 'Market comparison has not been returned by the API',
+        child: _UnavailableBreakdown(
+          message: 'Refresh to load the Spot and Futures comparison.',
         ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _MarketTypeCard(
-            label: 'FUTURES',
-            icon: Icons.candlestick_chart_outlined,
-            outcomes: futures,
+      );
+    }
+
+    final sharedDisclosure = availableSegments.length == 2 &&
+        availableSegments.first.methodologyVersion ==
+            availableSegments.last.methodologyVersion &&
+        availableSegments.first.exclusionsNote ==
+            availableSegments.last.exclusionsNote;
+
+    return Column(
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: spot == null
+                  ? const _MissingMarketTypeCard(
+                      label: 'SPOT',
+                      icon: Icons.hexagon_outlined,
+                    )
+                  : _MarketTypeCard(segment: spot),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: futures == null
+                  ? const _MissingMarketTypeCard(
+                      label: 'FUTURES',
+                      icon: Icons.candlestick_chart_outlined,
+                    )
+                  : _MarketTypeCard(segment: futures),
+            ),
+          ],
+        ),
+        if (metrics.unclassifiedPublishedCount > 0) ...[
+          const SizedBox(height: 10),
+          AppCard(
+            semanticLabel:
+                '${metrics.unclassifiedPublishedCount} published records are unclassified and excluded from market segments',
+            borderColor: AppColors.caution.withValues(alpha: 0.35),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.help_outline_rounded,
+                  color: AppColors.caution,
+                  size: 19,
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    '${metrics.unclassifiedPublishedCount} published '
+                    '(${metrics.unclassifiedClosedCount} closed) '
+                    '${metrics.unclassifiedPublishedCount == 1 ? 'record has' : 'records have'} '
+                    'no trustworthy market type and '
+                    '${metrics.unclassifiedPublishedCount == 1 ? 'is' : 'are'} excluded from both segments.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 10),
+        AppCard(
+          semanticLabel: 'Market segment methodology and exclusions',
+          padding: const EdgeInsets.all(13),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'SEGMENT METHODOLOGY & EXCLUSIONS',
+                style: TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.7,
+                ),
+              ),
+              const SizedBox(height: 7),
+              if (sharedDisclosure) ...[
+                Text(
+                  'Spot + Futures · Methodology v${availableSegments.first.methodologyVersion}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  availableSegments.first.exclusionsNote,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ] else
+                for (var index = 0;
+                    index < availableSegments.length;
+                    index++) ...[
+                  Text(
+                    '${availableSegments[index].marketType.label} · Methodology v${availableSegments[index].methodologyVersion}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    availableSegments[index].exclusionsNote,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  if (index != availableSegments.length - 1)
+                    const Divider(height: 20),
+                ],
+            ],
           ),
         ),
       ],
     );
   }
+
+  MarketTypePerformanceSegment? _segmentFor(MarketType marketType) {
+    for (final segment in metrics.marketTypeSegments) {
+      if (segment.marketType == marketType) return segment;
+    }
+
+    return null;
+  }
 }
 
 class _MarketTypeCard extends StatelessWidget {
-  const _MarketTypeCard({
-    required this.label,
-    required this.icon,
-    required this.outcomes,
-  });
+  const _MarketTypeCard({required this.segment});
 
-  final String label;
-  final IconData icon;
-  final List<ClosedSignalOutcome> outcomes;
+  final MarketTypePerformanceSegment segment;
 
   @override
   Widget build(BuildContext context) {
-    final wins = outcomes
-        .where((item) => item.outcome == SignalOutcome.win)
-        .length;
-    final losses = outcomes
-        .where((item) => item.outcome == SignalOutcome.loss)
-        .length;
+    final confirmedLosses =
+        segment.outcomeDistribution[SignalOutcome.loss] ?? 0;
+    final icon = segment.marketType == MarketType.spot
+        ? Icons.hexagon_outlined
+        : Icons.candlestick_chart_outlined;
+    final accent = segment.marketType == MarketType.spot
+        ? AppColors.brandTealBright
+        : AppColors.brandMagentaBright;
+    final status = !segment.sufficientData
+        ? 'Insufficient data'
+        : segment.winRate == null
+            ? 'Rate unavailable'
+            : '${(segment.winRate! * 100).round()}% win rate';
+
     return AppCard(
       semanticLabel:
-          '$label market, $wins wins, $losses losses, sample ${outcomes.length}',
+          '${segment.marketType.label} market, $status, ${segment.wins} wins, '
+          '$confirmedLosses confirmed losses, ${segment.ambiguousCount} ambiguous, '
+          'sample ${segment.completedCount} completed of minimum '
+          '${segment.minimumCompletedSetups}, ${_dateRangeLabel(segment.rangeLabel)}, '
+          'methodology version ${segment.methodologyVersion}',
+      padding: const EdgeInsets.all(13),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: AppColors.brandTealBright, size: 20),
+          Icon(icon, color: accent, size: 20),
           const SizedBox(height: 8),
           Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
+            segment.marketType.label.toUpperCase(),
+            style: TextStyle(
+              color: accent,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            status,
+            style: TextStyle(
+              color: segment.sufficientData && segment.winRate != null
+                  ? AppColors.textPrimary
+                  : AppColors.caution,
+              fontSize: 16,
               fontWeight: FontWeight.w900,
             ),
           ),
           const SizedBox(height: 7),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Text(
+                '↑ ${segment.wins} wins',
+                style: const TextStyle(
+                  color: AppColors.positive,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                '↓ $confirmedLosses losses',
+                style: const TextStyle(
+                  color: AppColors.negative,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
           Text(
-            '$wins wins · $losses losses',
+            'Sample n=${segment.completedCount} completed · '
+            '${segment.totalPublished} published',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          if (!segment.sufficientData)
+            Text(
+              '${segment.completedCount} of '
+              '${segment.minimumCompletedSetups} completed setups required',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          Text(
+            _dateRangeLabel(segment.rangeLabel),
             style: Theme.of(context).textTheme.bodySmall,
           ),
           Text(
-            'sample n=${outcomes.length}',
+            'Ambiguous ${segment.ambiguousCount}',
+            style: const TextStyle(color: AppColors.caution, fontSize: 12),
+          ),
+          Text(
+            'Methodology v${segment.methodologyVersion}',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MissingMarketTypeCard extends StatelessWidget {
+  const _MissingMarketTypeCard({required this.label, required this.icon});
+
+  final String label;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      semanticLabel: '$label segment was not returned by the API',
+      padding: const EdgeInsets.all(13),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: AppColors.textMuted, size: 20),
+          const SizedBox(height: 8),
+          Text(label, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 6),
+          Text(
+            'Refresh to load this segment.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
