@@ -276,11 +276,13 @@ class LegalContent {
     required this.privacyPolicyUrl,
     required this.riskDisclosureUrl,
     required this.methodologyUrl,
-    required this.supportEmailPlaceholder,
+    required this.supportUrl,
+    required this.supportEmail,
   });
 
   final String privacyPolicyUrl;
   final String riskDisclosureUrl;
   final String methodologyUrl;
-  final String supportEmailPlaceholder;
+  final String supportUrl;
+  final String supportEmail;
 }

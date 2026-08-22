@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:dio/dio.dart';
 
 import '../../core/config/app_config.dart';
@@ -28,6 +30,8 @@ class InstallationService {
         'id': installationId,
         'platform': AppConfig.platform,
         'appVersion': AppConfig.appVersion,
+        'locale': _localeTag(),
+        'timezone': _timezoneName(),
         'notificationsEnabled': false,
       },
     );
@@ -44,7 +48,11 @@ class InstallationService {
     final credentials = await _requireCredentials();
     await _apiClient.putJson(
       '/installations/${credentials.installationId}',
-      body: {'notificationsEnabled': enabled},
+      body: {
+        'notificationsEnabled': enabled,
+        'locale': _localeTag(),
+        'timezone': _timezoneName(),
+      },
       options: Options(headers: _authHeaders(credentials)),
     );
   }
@@ -111,12 +119,35 @@ class InstallationService {
   Future<void> _touch(InstallationCredentials credentials) async {
     await _apiClient.putJson(
       '/installations/${credentials.installationId}',
-      body: {'appVersion': AppConfig.appVersion},
+      body: {
+        'appVersion': AppConfig.appVersion,
+        'locale': _localeTag(),
+        'timezone': _timezoneName(),
+      },
       options: Options(headers: _authHeaders(credentials)),
     );
   }
 
   Map<String, String> _authHeaders(InstallationCredentials credentials) {
     return {'Authorization': 'Bearer ${credentials.secret}'};
+  }
+
+  String _localeTag() {
+    final locale = ui.PlatformDispatcher.instance.locale;
+    final country = locale.countryCode;
+    if (country == null || country.isEmpty) {
+      return locale.languageCode;
+    }
+    return '${locale.languageCode}-$country';
+  }
+
+  String _timezoneName() {
+    final offset = DateTime.now().timeZoneOffset;
+    final totalMinutes = offset.inMinutes;
+    final sign = totalMinutes < 0 ? '-' : '+';
+    final absMinutes = totalMinutes.abs();
+    final hours = (absMinutes ~/ 60).toString().padLeft(2, '0');
+    final minutes = (absMinutes % 60).toString().padLeft(2, '0');
+    return 'UTC$sign$hours:$minutes';
   }
 }

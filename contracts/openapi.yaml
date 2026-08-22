@@ -663,6 +663,7 @@ components:
             - privacyPolicyUrl
             - riskDisclosureUrl
             - supportUrl
+            - supportEmail
             - publicSignalBaseUrl
             - performanceUrl
           properties:
@@ -671,6 +672,8 @@ components:
             riskDisclosureUrl:
               type: string
             supportUrl:
+              type: string
+            supportEmail:
               type: string
             publicSignalBaseUrl:
               type: string

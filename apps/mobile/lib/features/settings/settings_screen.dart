@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/config/app_config.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/providers/repository_providers.dart';
 import '../../data/models/enums.dart';
@@ -159,8 +161,9 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 ListTile(
                   title: const Text('Contact support'),
-                  subtitle: Text(legal.supportEmailPlaceholder),
+                  subtitle: Text(legal.supportEmail),
                   trailing: const Icon(Icons.mail_outline),
+                  onTap: () => _openSupport(context, legal.supportEmail, legal.supportUrl),
                 ),
               ],
             ),
@@ -188,9 +191,9 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ],
           const _SectionTitle('App'),
-          const ListTile(
-            title: Text('Version'),
-            subtitle: Text('1.0.0 (Stage 4 API integration)'),
+          ListTile(
+            title: const Text('Version'),
+            subtitle: Text('${AppConfig.appVersion} (Android recovery release)'),
           ),
           ListTile(
             title: const Text('Replay onboarding'),
@@ -286,6 +289,25 @@ class SettingsScreen extends ConsumerWidget {
         builder: (context) => LegalDocumentScreen(title: title, url: url),
       ),
     );
+  }
+
+  Future<void> _openSupport(
+    BuildContext context,
+    String email,
+    String supportUrl,
+  ) async {
+    final mailUri = Uri(
+      scheme: 'mailto',
+      path: email,
+      queryParameters: {'subject': 'Crypto Signals - Impax24 support'},
+    );
+    if (await canLaunchUrl(mailUri) && await launchUrl(mailUri)) {
+      return;
+    }
+    if (!context.mounted) {
+      return;
+    }
+    _openLegal(context, 'Support', supportUrl);
   }
 }
 

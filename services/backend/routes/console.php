@@ -12,3 +12,4 @@ Schedule::command('market:ingest-prices')->everyMinute();
 Schedule::command('market:ingest-candles')->everyFiveMinutes();
 Schedule::command('signals:evaluate')->everyMinute();
 Schedule::command('performance:rebuild')->hourly();
+Schedule::command('installations:prune-inactive')->daily();

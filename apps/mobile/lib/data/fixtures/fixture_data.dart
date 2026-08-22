@@ -416,8 +416,9 @@ final List<WatchlistItem> fixtureWatchlist = [
 const LegalContent fixtureLegalContent = LegalContent(
   privacyPolicyUrl: 'https://example.com/privacy',
   riskDisclosureUrl: 'https://example.com/risk-disclosure',
-  methodologyUrl: 'https://example.com/methodology',
-  supportEmailPlaceholder: 'support@example.com',
+  methodologyUrl: 'https://example.com/performance',
+  supportUrl: 'https://example.com/support',
+  supportEmail: 'support@example.com',
 );
 
 PerformanceMetrics buildFixturePerformance({String range = '30d'}) {

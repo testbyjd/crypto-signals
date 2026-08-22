@@ -5,9 +5,14 @@
 .env
 .env.*
 !.env.example
+!.env.production.example
 *.keystore
 *.jks
 key.properties
+infra/.env.production
+services/backend/.env.production
+infra/certs/
+infra/backups/
 
 # Dart / Flutter
 .dart_tool/

@@ -9,17 +9,23 @@ class LegalPageController extends Controller
 {
     public function show(string $type): View
     {
-        $titles = [
-            'privacy' => 'Privacy Policy',
-            'risk' => 'Risk Disclosure',
-            'support' => 'Support',
+        $views = [
+            'privacy' => 'public.legal.privacy',
+            'risk' => 'public.legal.risk',
+            'support' => 'public.legal.support',
         ];
 
-        abort_unless(isset($titles[$type]), 404);
+        abort_unless(isset($views[$type]), 404);
 
-        return view('public.legal', [
-            'title' => $titles[$type],
-            'type' => $type,
+        return view($views[$type], [
+            'entityName' => config('legal.entity_name'),
+            'privacyEmail' => config('legal.privacy_email'),
+            'supportEmail' => config('legal.support_email'),
+            'publicWebsite' => config('legal.public_website'),
+            'hostingProvider' => config('legal.hosting_provider'),
+            'publishDate' => config('legal.publish_date'),
+            'inactivityDays' => (int) config('legal.installation_inactivity_days', 90),
+            'logRetentionDays' => (int) config('legal.log_retention_days', 30),
         ]);
     }
 }

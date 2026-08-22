@@ -1,0 +1,94 @@
+# Production compose overlay for the recovery release.
+# Usage (from repo root, after secrets are placed outside git):
+#   docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml --env-file infra/.env.production up -d
+#
+# Owner must supply infra/.env.production (gitignored). See infra/DEPLOYMENT.md.
+
+services:
+  postgres:
+    ports: []
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ${BACKUP_MOUNT:-./backups}:/backups
+
+  redis:
+    ports: []
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1000"]
+
+  api:
+    build:
+      context: ../services/backend
+      dockerfile: Dockerfile
+    container_name: crypto-signals-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - ../services/backend/.env.production
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      DB_HOST: postgres
+      REDIS_HOST: redis
+    volumes:
+      - api_storage:/var/www/html/storage
+    expose:
+      - "8000"
+
+  scheduler:
+    build:
+      context: ../services/backend
+      dockerfile: Dockerfile
+    container_name: crypto-signals-scheduler
+    restart: unless-stopped
+    depends_on:
+      - api
+    env_file:
+      - ../services/backend/.env.production
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      DB_HOST: postgres
+      REDIS_HOST: redis
+    command: ["php", "artisan", "schedule:work"]
+
+  queue:
+    build:
+      context: ../services/backend
+      dockerfile: Dockerfile
+    container_name: crypto-signals-queue
+    restart: unless-stopped
+    depends_on:
+      - api
+    env_file:
+      - ../services/backend/.env.production
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      DB_HOST: postgres
+      REDIS_HOST: redis
+    command: ["php", "artisan", "queue:work", "--sleep=1", "--tries=3", "--max-time=3600"]
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: crypto-signals-nginx
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./nginx/crypto-signals.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${TLS_CERTS_DIR:-./certs}:/etc/nginx/certs:ro
+
+volumes:
+  postgres_data:
+  api_storage:

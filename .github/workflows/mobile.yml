@@ -40,5 +40,5 @@ jobs:
       - name: Run tests
         run: flutter test
 
-      - name: Build Android release APK
-        run: flutter build apk --release
+      - name: Build Android release AAB
+        run: flutter build appbundle --release

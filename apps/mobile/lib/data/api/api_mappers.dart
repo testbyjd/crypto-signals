@@ -244,7 +244,8 @@ LegalContent mapLegalContent(Map<String, dynamic> json) {
     privacyPolicyUrl: json['privacyPolicyUrl'] as String? ?? '',
     riskDisclosureUrl: json['riskDisclosureUrl'] as String? ?? '',
     methodologyUrl: json['performanceUrl'] as String? ?? '',
-    supportEmailPlaceholder: json['supportUrl'] as String? ?? 'support@example.com',
+    supportUrl: json['supportUrl'] as String? ?? '',
+    supportEmail: json['supportEmail'] as String? ?? '[SUPPORT EMAIL]',
   );
 }
 

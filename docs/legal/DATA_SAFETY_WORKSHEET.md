@@ -1,111 +1,142 @@
 # Google Play Data Safety Worksheet — Recovery Release
 
-This worksheet reflects the planned minimal-data architecture. Verify it once against the final code, SDK inventory, backend logs, and privacy policy immediately before submission.
+Verified against implementation on **2026-08-22** (Stage 5). Re-check once immediately before Play submission if dependencies or logging change.
 
 ## App-level questions
 
 - Account creation: **No**
 - Ads: **No**
 - In-app purchases: **No**
-- Data encrypted in transit: **Yes, HTTPS/TLS required**
-- Users can request deletion: **Yes, delete-device-data control**
+- Data encrypted in transit: **Yes, HTTPS/TLS required in production**
+- Users can request deletion: **Yes — Settings → Delete device data** (also inactivity prune)
 - Data sold: **No**
 - Data shared for advertising: **No**
 
-## Planned collected/processed data
+## Collected / processed data (actual)
 
 ### Device or other identifiers
 
-Potential data:
+Collected:
 
 - random App installation UUID
-- Firebase Cloud Messaging registration token
+- installation bearer secret (device secure storage; server stores hash only)
+- Firebase Cloud Messaging registration token (only when push is enabled and Firebase is configured)
 
 Purpose:
 
 - App functionality
 - notification delivery
-- security/abuse prevention
+- security / abuse prevention
 
 Handling:
 
 - not used for advertising
-- not linked to name/email/account because no account exists
-- deletable through the App
+- not linked to name / email / account (no account exists)
+- deletable through the App and via inactivity prune
 
 ### App information and performance
 
-Potential data:
+Collected by the App → API:
 
-- App version
-- OS/platform version
-- API error/service diagnostic metadata
+- App version string
+- platform (`android`)
 
-Purpose:
+Not collected:
 
-- App functionality
-- reliability and security
+- Firebase Analytics events
+- Crashlytics reports
+- advertising ID
+- other mobile analytics SDKs
 
-Confirm whether final implementation sends this to the backend. The recovery plan intentionally excludes mobile analytics and Crashlytics SDKs.
+Server logs may include ordinary HTTP diagnostics (endpoint, status, timing, error class). Confirm Play form wording for “App info and performance” at submission time; if declaring, purpose is App functionality / security, not advertising.
 
 ### Approximate location
 
-- **Not intentionally collected.**
-- Server security logs may receive an IP address as part of ordinary network operation. Confirm how Google’s current Data Safety definitions and final logging configuration require this to be declared.
+- **Not intentionally collected by the App.**
+- Server security / access logs may receive an IP address as part of ordinary HTTPS operation. If Google’s current Data Safety definitions treat ephemeral IP logging as Approximate location, declare it for App functionality / security only, not shared for advertising, and note retention of `[LOG_RETENTION_DAYS, DEFAULT 30]` days.
 
 ### App activity
 
-- No behavior analytics planned.
-- Notification preferences and pair subscriptions are functional settings, not advertising profiles.
-- Confirm the current Data Safety form treatment at submission time.
+- No behavior-analytics SDK.
+- Functional settings only: notification categories, quiet hours, subscribed pair topics.
+- Local watchlist and offline cache stay on device.
 
 ### Personal information
 
-- No name, email, phone number, address, account ID, or social profile collected by the recovery release.
-- Support email may contain information voluntarily provided by the user and is handled outside the core App flow.
+- No name, email, phone, address, account ID, or social profile collected by the App.
+- Support / privacy email may contain information voluntarily provided outside the App flow.
 
 ### Financial information
 
 - No payment, purchase, wallet, exchange account, or transaction data collected.
 
-### Sensitive permissions/data
+### Device locale / timezone
+
+- Locale and timezone strings may be sent with installation registration / updates for preference handling (quiet hours context). Treat as App functionality, not advertising profiling.
+
+### Sensitive permissions / data
 
 Not collected:
 
 - contacts
 - precise or background location
-- photos/files
+- photos / files
 - camera
 - microphone
-- SMS/call data
+- SMS / call data
 - health data
 - calendar
 - installed-app inventory
+- advertising ID
 
-## Third-party SDK inventory target
+## Third-party SDK inventory (actual)
 
-Allowed for recovery release:
+Present in the recovery release mobile app:
 
-- Firebase Cloud Messaging only as required for push
-- standard Google Play/Android libraries
+- Firebase Core + Firebase Cloud Messaging (push only; optional at runtime via `FIREBASE_ENABLED`)
+- standard Flutter / AndroidX / Google Play services libraries pulled by FCM
 
-Not allowed without an explicit scope and privacy update:
+Explicitly absent:
 
-- AdMob or advertising SDKs
+- AdMob or other advertising SDKs
 - Firebase Analytics
 - Firebase Crashlytics
-- Facebook/Meta SDK
-- attribution SDKs
-- fingerprinting/device-intelligence SDKs
-- exchange-account SDKs
+- Facebook / Meta SDK
+- attribution / fingerprinting SDKs
+- exchange-account or wallet SDKs
+- in-app billing / Play Billing client
+- unused `connectivity_plus` and `cupertino_icons` (removed in Stage 5)
+
+## Android permissions (merged release intent)
+
+Expected app-declared:
+
+- `INTERNET`
+- `POST_NOTIFICATIONS`
+- explicit `AD_ID` removal marker
+
+Also merged from Firebase / Google Play services for FCM (required for push):
+
+- `WAKE_LOCK`
+- `ACCESS_NETWORK_STATE` (Play services IID / messaging; not from an unused connectivity plugin)
+- `com.google.android.c2dm.permission.RECEIVE`
+
+Not expected:
+
+- advertising ID collection enabled
+- location, contacts, camera, microphone, SMS, phone, storage
 
 ## Final verification command
 
-Before submission, produce a short dependency/permission report and compare it with:
+Before submission, run:
+
+```bash
+./infra/scripts/stage5_dependency_and_secret_scan.sh
+```
+
+Compare the report with:
 
 1. this worksheet
-2. the live privacy policy
+2. the live privacy policy HTML
 3. Play Console Data Safety answers
-4. Android manifest permissions
-
-Resolve mismatches before uploading the production update.
+4. the release AAB merged manifest permissions

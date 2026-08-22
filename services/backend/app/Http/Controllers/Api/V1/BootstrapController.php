@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domain\Market\Contracts\MarketDataProvider;
 use App\Http\Controllers\Controller;
 use App\Models\DailyBrief;
+use App\Support\LegalUrls;
 use Illuminate\Http\JsonResponse;
 
 class BootstrapController extends Controller
@@ -22,9 +23,9 @@ class BootstrapController extends Controller
                 'appName' => 'Crypto Signals - Impax24',
                 'minimumSupportedVersion' => '1.0.0',
                 'legalUrls' => [
-                    'privacyPolicy' => url('/legal/privacy'),
-                    'riskDisclosure' => url('/legal/risk'),
-                    'support' => url('/legal/support'),
+                    'privacyPolicy' => LegalUrls::privacyPolicy(),
+                    'riskDisclosure' => LegalUrls::riskDisclosure(),
+                    'support' => LegalUrls::support(),
                 ],
                 'supportedFilters' => [
                     'status' => ['active', 'closed', 'all'],

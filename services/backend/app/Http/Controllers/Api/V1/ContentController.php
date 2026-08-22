@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\DailyBrief;
+use App\Support\LegalUrls;
 use Illuminate\Http\JsonResponse;
 
 class ContentController extends Controller
@@ -33,11 +34,12 @@ class ContentController extends Controller
     {
         return response()->json([
             'data' => [
-                'privacyPolicyUrl' => url('/legal/privacy'),
-                'riskDisclosureUrl' => url('/legal/risk'),
-                'supportUrl' => url('/legal/support'),
-                'publicSignalBaseUrl' => url('/signals'),
-                'performanceUrl' => url('/performance'),
+                'privacyPolicyUrl' => LegalUrls::privacyPolicy(),
+                'riskDisclosureUrl' => LegalUrls::riskDisclosure(),
+                'supportUrl' => LegalUrls::support(),
+                'supportEmail' => LegalUrls::supportEmail(),
+                'publicSignalBaseUrl' => LegalUrls::publicSignalBase(),
+                'performanceUrl' => LegalUrls::performance(),
             ],
             'meta' => [
                 'serverTime' => now()->utc()->toIso8601String(),
