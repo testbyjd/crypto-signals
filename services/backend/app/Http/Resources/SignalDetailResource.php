@@ -32,8 +32,8 @@ class SignalDetailResource extends JsonResource
                 ? $this->formatDecimal($this->targets->sortBy('sequence')->first()->price)
                 : null,
             'progressPercent' => match ($this->status->value) {
-                'TARGET_HIT' => 1.0,
-                'STOP_HIT', 'EXPIRED', 'CANCELLED_BEFORE_ENTRY' => 0.0,
+                'TARGET_HIT', 'WON', 'TARGET_PARTIAL' => 1.0,
+                'STOP_HIT', 'LOST', 'EXPIRED', 'EXPIRED_NOT_TRIGGERED', 'CANCELLED_BEFORE_ENTRY', 'AMBIGUOUS' => 0.0,
                 'ENTRY_TRIGGERED' => 0.5,
                 default => 0.1,
             },

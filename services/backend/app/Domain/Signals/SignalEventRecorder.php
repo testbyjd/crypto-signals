@@ -19,19 +19,28 @@ class SignalEventRecorder
         ?User $actor = null,
         ?string $reason = null,
         ?\DateTimeInterface $occurredAt = null,
+        ?string $idempotencyKey = null,
     ): SignalEvent {
         $occurredAt ??= now();
+        $idempotencyKey ??= sprintf(
+            '%s:%s:%s',
+            $signal->id,
+            $type->value,
+            $occurredAt->format('Y-m-d\TH:i:s\Z'),
+        );
 
-        return SignalEvent::query()->create([
-            'signal_id' => $signal->id,
-            'type' => $type,
-            'occurred_at' => $occurredAt,
-            'source' => $source,
-            'market_price' => $marketPrice,
-            'payload_json' => $payload,
-            'idempotency_key' => sprintf('%s:%s:%s', $signal->id, $type->value, $occurredAt->format('Y-m-d\TH:i:s\Z')),
-            'actor_admin_id' => $actor?->id,
-            'reason' => $reason,
-        ]);
+        return SignalEvent::query()->firstOrCreate(
+            ['idempotency_key' => $idempotencyKey],
+            [
+                'signal_id' => $signal->id,
+                'type' => $type,
+                'occurred_at' => $occurredAt,
+                'source' => $source,
+                'market_price' => $marketPrice,
+                'payload_json' => $payload,
+                'actor_admin_id' => $actor?->id,
+                'reason' => $reason,
+            ],
+        );
     }
 }

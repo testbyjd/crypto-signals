@@ -424,6 +424,7 @@ components:
             - notTriggered
             - ambiguous
             - methodologyVersion
+            - exclusionsNote
             - calculatedAt
           properties:
             range:
@@ -449,6 +450,9 @@ components:
               nullable: true
             methodologyVersion:
               type: string
+            exclusionsNote:
+              type: string
+              description: Required disclosure of what headline performance excludes (PROJECT_MASTER_SPEC 5.5).
             calculatedAt:
               type: string
               format: date-time

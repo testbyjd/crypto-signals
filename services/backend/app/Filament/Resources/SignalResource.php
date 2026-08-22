@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources;
 
+use App\Domain\Performance\SignalRecalculationService;
 use App\Domain\Shared\Enums\RiskLevel;
 use App\Domain\Shared\Enums\SignalDirection;
 use App\Domain\Shared\Enums\SignalStatus;
+use App\Domain\Signals\ManualOutcomeOverrideService;
 use App\Domain\Signals\SignalCorrectionService;
 use App\Domain\Signals\SignalPublishService;
 use App\Filament\Resources\SignalResource\Pages;
@@ -105,6 +107,39 @@ class SignalResource extends Resource
                     ->action(function (Signal $record, array $data): void {
                         app(SignalCorrectionService::class)->cancelBeforeEntry($record, auth()->user(), $data['reason']);
                         Notification::make()->title('Signal cancelled before entry')->success()->send();
+                    }),
+                Tables\Actions\Action::make('manualOverride')
+                    ->icon('heroicon-o-pencil-square')
+                    ->color('warning')
+                    ->visible(fn (Signal $record) => $record->isPublished() && ! in_array($record->status, [SignalStatus::Draft, SignalStatus::CancelledBeforeEntry], true))
+                    ->form([
+                        Forms\Components\Select::make('status')
+                            ->options([
+                                SignalStatus::Won->value => SignalStatus::Won->value,
+                                SignalStatus::Lost->value => SignalStatus::Lost->value,
+                                SignalStatus::Ambiguous->value => SignalStatus::Ambiguous->value,
+                                SignalStatus::TargetPartial->value => SignalStatus::TargetPartial->value,
+                                SignalStatus::ExpiredNotTriggered->value => SignalStatus::ExpiredNotTriggered->value,
+                            ])
+                            ->required(),
+                        Forms\Components\Textarea::make('reason')->required(),
+                    ])
+                    ->action(function (Signal $record, array $data): void {
+                        app(ManualOutcomeOverrideService::class)->override(
+                            $record,
+                            auth()->user(),
+                            SignalStatus::from($data['status']),
+                            $data['reason'],
+                        );
+                        Notification::make()->title('Manual outcome override recorded')->success()->send();
+                    }),
+                Tables\Actions\Action::make('recalculate')
+                    ->icon('heroicon-o-arrow-path')
+                    ->visible(fn (Signal $record) => $record->isPublished())
+                    ->requiresConfirmation()
+                    ->action(function (Signal $record): void {
+                        app(SignalRecalculationService::class)->recalculate($record);
+                        Notification::make()->title('Signal recalculated')->success()->send();
                     }),
             ])
             ->bulkActions([]);

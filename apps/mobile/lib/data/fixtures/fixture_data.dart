@@ -449,7 +449,11 @@ PerformanceMetrics buildFixturePerformance({String range = '30d'}) {
     recentClosed: fixtureRecentOutcomes,
     methodologyVersion: '1.0',
     exclusionsNote:
-        'Cancelled-before-entry and not-triggered setups are excluded from win-rate denominators.',
+        'Headline performance is calculated without leverage. Fees, spread, '
+        'slippage and funding are not included. Cancelled-before-entry and '
+        'not-triggered setups are excluded from win-rate denominators. '
+        'Ambiguous same-candle outcomes are counted as losses in headline '
+        'metrics and also shown separately.',
   );
 }
 

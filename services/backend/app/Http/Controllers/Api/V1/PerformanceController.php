@@ -9,6 +9,15 @@ use Illuminate\Http\Request;
 
 class PerformanceController extends Controller
 {
+    /**
+     * PROJECT_MASTER_SPEC.md 5.5 requires the UI to state that these are excluded.
+     * The API is the source of truth for the wording so web and mobile cannot drift.
+     */
+    public const EXCLUSIONS_NOTE = 'Headline performance is calculated without leverage. '
+        .'Fees, spread, slippage and funding are not included. '
+        .'Cancelled-before-entry and not-triggered setups are excluded from win-rate denominators. '
+        .'Ambiguous same-candle outcomes are counted as losses in headline metrics and also shown separately.';
+
     public function __invoke(Request $request): JsonResponse
     {
         $range = $request->string('range', '30d')->value();
@@ -36,6 +45,7 @@ class PerformanceController extends Controller
                 'ambiguous' => $snapshot->ambiguous_count,
                 'winRate' => $snapshot->win_rate !== null ? number_format((float) $snapshot->win_rate, 4, '.', '') : null,
                 'methodologyVersion' => $snapshot->methodology_version,
+                'exclusionsNote' => self::EXCLUSIONS_NOTE,
                 'calculatedAt' => $snapshot->calculated_at->utc()->toIso8601String(),
             ],
             'meta' => [
