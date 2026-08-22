@@ -333,12 +333,21 @@ final List<Ticker> fixtureTickers = [
     price: '62180.00',
     changePercent24h: '+1.82',
     updatedAt: DateTime.utc(2026, 8, 22, 8, 4),
+    volume24h: '28450123456.78',
   ),
   Ticker(
     symbol: 'ETHUSDT',
     price: '3405.50',
     changePercent24h: '-0.44',
     updatedAt: DateTime.utc(2026, 8, 22, 8, 3),
+    volume24h: '14890765432.10',
+  ),
+  Ticker(
+    symbol: 'SOLUSDT',
+    price: '179.80',
+    changePercent24h: '+3.15',
+    updatedAt: DateTime.utc(2026, 8, 22, 8, 2),
+    volume24h: '3987654321.09',
   ),
 ];
 
@@ -356,6 +365,7 @@ final List<ClosedSignalOutcome> fixtureRecentOutcomes = [
     slug: 'btc-usdt-long-01j8btc004-closed',
     pairLabel: 'BTC/USDT',
     direction: SignalDirection.long,
+    marketType: MarketType.spot,
     outcome: SignalOutcome.win,
     closedAt: DateTime.utc(2026, 8, 19, 14, 30),
     normalizedReturn: '+2.8%',
@@ -364,6 +374,7 @@ final List<ClosedSignalOutcome> fixtureRecentOutcomes = [
     slug: 'eth-usdt-long-01j8eth005-closed',
     pairLabel: 'ETH/USDT',
     direction: SignalDirection.long,
+    marketType: MarketType.futures,
     outcome: SignalOutcome.loss,
     closedAt: DateTime.utc(2026, 8, 17, 22, 10),
     normalizedReturn: '-3.1%',
@@ -372,9 +383,10 @@ final List<ClosedSignalOutcome> fixtureRecentOutcomes = [
     slug: 'sol-usdt-short-01j8sol006-closed',
     pairLabel: 'SOL/USDT',
     direction: SignalDirection.short,
-    outcome: SignalOutcome.notTriggered,
+    marketType: MarketType.futures,
+    outcome: SignalOutcome.expired,
     closedAt: DateTime.utc(2026, 8, 12, 16, 0),
-    normalizedReturn: '0.0%',
+    normalizedReturn: '—',
   ),
 ];
 
@@ -385,6 +397,7 @@ final List<WatchlistItem> fixtureWatchlist = [
     price: '62180.00',
     changePercent24h: '+1.82',
     updatedAt: DateTime.utc(2026, 8, 22, 8, 4),
+    volume24h: '28450123456.78',
     alertPrice: '64000.00',
     alertEnabled: true,
   ),
@@ -394,6 +407,7 @@ final List<WatchlistItem> fixtureWatchlist = [
     price: '3405.50',
     changePercent24h: '-0.44',
     updatedAt: DateTime.utc(2026, 8, 22, 8, 3),
+    volume24h: '14890765432.10',
   ),
   WatchlistItem(
     symbol: 'SOLUSDT',
@@ -401,6 +415,7 @@ final List<WatchlistItem> fixtureWatchlist = [
     price: '179.80',
     changePercent24h: '+3.15',
     updatedAt: DateTime.utc(2026, 8, 22, 8, 2),
+    volume24h: '3987654321.09',
     alertPrice: '185.00',
     alertEnabled: false,
   ),
@@ -410,6 +425,7 @@ final List<WatchlistItem> fixtureWatchlist = [
     price: '14.82',
     changePercent24h: '+0.67',
     updatedAt: DateTime.utc(2026, 8, 22, 8, 1),
+    volume24h: '512345678.90',
   ),
 ];
 
@@ -422,32 +438,74 @@ const LegalContent fixtureLegalContent = LegalContent(
 );
 
 PerformanceMetrics buildFixturePerformance({String range = '30d'}) {
+  final cutoff = switch (range) {
+    '7d' => fixtureReferenceTime.subtract(const Duration(days: 7)),
+    '30d' => fixtureReferenceTime.subtract(const Duration(days: 30)),
+    '90d' => fixtureReferenceTime.subtract(const Duration(days: 90)),
+    _ => DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+  };
+  final includedSignals = fixtureSignalSummaries
+      .where((signal) => !signal.publishedAt.isBefore(cutoff))
+      .toList(growable: false);
+  final includedSlugs = includedSignals.map((signal) => signal.slug).toSet();
+  final closedRecords = fixtureRecentOutcomes
+      .where((record) => includedSlugs.contains(record.slug))
+      .toList(growable: false);
+  final wins = closedRecords
+      .where((record) => record.outcome == SignalOutcome.win)
+      .length;
+  final losses = closedRecords
+      .where((record) => record.outcome == SignalOutcome.loss)
+      .length;
+  final ambiguous = closedRecords
+      .where((record) => record.outcome == SignalOutcome.ambiguous)
+      .length;
+  final returns = closedRecords
+      .map((record) => double.tryParse(
+            record.normalizedReturn.replaceAll('%', '').replaceAll('+', ''),
+          ))
+      .whereType<double>()
+      .toList(growable: false);
+  final averageReturn = returns.isEmpty
+      ? 0.0
+      : returns.reduce((left, right) => left + right) / returns.length;
+  final triggered = includedSignals.where((signal) {
+    return signal.status == SignalStatus.entryTriggered ||
+        signal.status == SignalStatus.targetHit ||
+        signal.status == SignalStatus.stopHit ||
+        signal.status == SignalStatus.ambiguous;
+  }).length;
+
   return PerformanceMetrics(
     rangeLabel: range,
-    triggeredCount: 50,
-    totalPublished: 68,
-    wins: 31,
-    losses: 17,
-    tp1HitRate: 0.62,
-    tp1HitCount: 31,
-    tp1Eligible: 50,
-    averageReturn: 1.4,
-    maxLosingStreak: 4,
-    ambiguousCount: 2,
-    outcomeDistribution: const {
-      SignalOutcome.win: 31,
-      SignalOutcome.loss: 17,
-      SignalOutcome.notTriggered: 12,
-      SignalOutcome.expired: 4,
-      SignalOutcome.cancelled: 3,
-      SignalOutcome.ambiguous: 2,
+    triggeredCount: triggered,
+    totalPublished: includedSignals.length,
+    wins: wins,
+    losses: losses + ambiguous,
+    tp1HitRate: triggered > 0 ? wins / triggered : 0,
+    tp1HitCount: wins,
+    tp1Eligible: triggered,
+    averageReturn: averageReturn,
+    maxLosingStreak: losses > 0 ? 1 : 0,
+    ambiguousCount: ambiguous,
+    outcomeDistribution: {
+      SignalOutcome.win: wins,
+      SignalOutcome.loss: losses,
+      SignalOutcome.notTriggered: 0,
+      SignalOutcome.expired: closedRecords
+          .where((record) => record.outcome == SignalOutcome.expired)
+          .length,
+      SignalOutcome.cancelled: closedRecords
+          .where((record) => record.outcome == SignalOutcome.cancelled)
+          .length,
+      SignalOutcome.ambiguous: ambiguous,
     },
-    targetHitRates: const {
-      'TP1': 0.62,
-      'TP2': 0.28,
-      'TP3': 0.11,
+    targetHitRates: {
+      'TP1': triggered > 0 ? wins / triggered : 0,
+      'TP2': 0,
+      'TP3': 0,
     },
-    recentClosed: fixtureRecentOutcomes,
+    closedRecords: closedRecords,
     methodologyVersion: '1.0',
     exclusionsNote:
         'Headline performance is calculated without leverage. Fees, spread, '
@@ -464,7 +522,7 @@ HomeData buildFixtureHome({FixtureScenario scenario = FixtureScenario.normal}) {
   return HomeData(
     serviceHealth: switch (scenario) {
       FixtureScenario.offline => ServiceHealth.offline,
-      FixtureScenario.stale => ServiceHealth.delayed,
+      FixtureScenario.stale => ServiceHealth.stale,
       _ => ServiceHealth.healthy,
     },
     serviceMessage: switch (scenario) {
@@ -487,6 +545,7 @@ HomeData buildFixtureHome({FixtureScenario scenario = FixtureScenario.normal}) {
         price: w.price,
         changePercent24h: w.changePercent24h,
         updatedAt: w.updatedAt,
+        volume24h: w.volume24h,
       );
     }).toList(),
   );

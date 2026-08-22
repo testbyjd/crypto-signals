@@ -53,8 +53,8 @@ class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
     required this.child,
+    required this.semanticLabel,
     this.onTap,
-    this.semanticLabel,
     this.padding = const EdgeInsets.all(16),
     this.gradient,
     this.borderColor,
@@ -62,7 +62,7 @@ class AppCard extends StatelessWidget {
 
   final Widget child;
   final VoidCallback? onTap;
-  final String? semanticLabel;
+  final String semanticLabel;
   final EdgeInsets padding;
   final Gradient? gradient;
   final Color? borderColor;
@@ -86,7 +86,6 @@ class AppCard extends StatelessWidget {
     // otherwise get nothing but the loose text fragments inside it. Binding the
     // label to onTap silently dropped it wherever a card was display-only.
     if (onTap == null) {
-      if (semanticLabel == null) return card;
       return Semantics(label: semanticLabel, container: true, child: card);
     }
 
@@ -111,7 +110,11 @@ class BrandLockup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = compact ? 34.0 : 42.0;
-    return Semantics(
+    // The wordmark is a logotype, not body copy. Letting it scale to 2x blew
+    // the app bar apart; the accessible text is the semantics label above it.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.15,
+      child: Semantics(
       label: 'Impax24, Crypto Signals and Market Intelligence',
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -159,6 +162,7 @@ class BrandLockup extends StatelessWidget {
           ),
         ],
       ),
+      ),
     );
   }
 }
@@ -172,25 +176,48 @@ class CoinAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final base = symbol.replaceAll('USDT', '').replaceAll('/', '');
+    final assetPath = switch (base.toUpperCase()) {
+      'BTC' => 'assets/coins/btc.png',
+      'ETH' => 'assets/coins/eth.png',
+      'SOL' => 'assets/coins/sol.png',
+      'LINK' => 'assets/coins/link.png',
+      'AVAX' => 'assets/coins/avax.png',
+      _ => null,
+    };
     return Semantics(
       label: '$base coin',
-      child: Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: AppGradients.brand,
-          border: Border.all(color: AppColors.textPrimary.withValues(alpha: 0.16)),
-        ),
-        child: Text(
-          base.isEmpty ? '?' : base.substring(0, base.length < 2 ? base.length : 2),
-          style: TextStyle(
-            color: AppColors.background,
-            fontSize: size * 0.31,
-            fontWeight: FontWeight.w900,
-            letterSpacing: -0.5,
+      child: ExcludeSemantics(
+        child: Container(
+          width: size,
+          height: size,
+          clipBehavior: Clip.antiAlias,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: assetPath == null ? AppGradients.brand : null,
+            border: Border.all(
+              color: AppColors.textPrimary.withValues(alpha: 0.16),
+            ),
           ),
+          child: assetPath == null
+              ? Text(
+                  base.isEmpty
+                      ? '?'
+                      : base.substring(0, base.length < 2 ? base.length : 2),
+                  style: TextStyle(
+                    color: AppColors.background,
+                    fontSize: size * 0.31,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.5,
+                  ),
+                )
+              : Image.asset(
+                  assetPath,
+                  width: size,
+                  height: size,
+                  fit: BoxFit.cover,
+                  filterQuality: FilterQuality.high,
+                ),
         ),
       ),
     );
@@ -305,6 +332,32 @@ class StatusBadge extends StatelessWidget {
 }
 
 enum BadgeTone { positive, negative, caution, neutral, brand, magenta }
+
+class FreshnessBadge extends StatelessWidget {
+  const FreshnessBadge({super.key, required this.health});
+
+  final ServiceHealth health;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = switch (health) {
+      ServiceHealth.healthy => Icons.circle,
+      ServiceHealth.delayed => Icons.schedule_rounded,
+      ServiceHealth.stale => Icons.timer_off_outlined,
+      ServiceHealth.offline => Icons.cloud_off_outlined,
+    };
+    final tone = switch (health) {
+      ServiceHealth.healthy => BadgeTone.positive,
+      ServiceHealth.delayed || ServiceHealth.stale => BadgeTone.caution,
+      ServiceHealth.offline => BadgeTone.neutral,
+    };
+    return StatusBadge(
+      label: health.label.toUpperCase(),
+      icon: icon,
+      tone: tone,
+    );
+  }
+}
 
 class MetricRow extends StatelessWidget {
   const MetricRow({
@@ -448,6 +501,7 @@ class ServiceStatusBanner extends StatelessWidget {
     final color = switch (health) {
       ServiceHealth.offline => AppColors.caution,
       ServiceHealth.delayed => AppColors.caution,
+      ServiceHealth.stale => AppColors.caution,
       ServiceHealth.healthy => AppColors.positive,
     };
 
@@ -463,6 +517,7 @@ class ServiceStatusBanner extends StatelessWidget {
               switch (health) {
                 ServiceHealth.offline => Icons.cloud_off_outlined,
                 ServiceHealth.delayed => Icons.schedule_outlined,
+                ServiceHealth.stale => Icons.timer_off_outlined,
                 ServiceHealth.healthy => Icons.check_circle_outline,
               },
               size: 18,

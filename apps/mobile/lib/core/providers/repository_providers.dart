@@ -109,6 +109,21 @@ final performanceProvider = FutureProvider.family<PerformanceMetrics, String>(
   },
 );
 
+final watchlistMarketItemsProvider = FutureProvider<List<WatchlistItem>>((ref) async {
+  final scenario = ref.watch(fixtureScenarioProvider);
+  final localItems = ref.watch(watchlistItemsStateProvider);
+  if (localItems.isEmpty) return const [];
+  final tickers = await ref.read(signalsRepositoryProvider).fetchTickers(
+        localItems.map((item) => item.symbol).toList(growable: false),
+        scenario: scenario,
+      );
+  final bySymbol = {for (final ticker in tickers) ticker.symbol: ticker};
+  return [
+    for (final item in localItems)
+      item.copyWith(ticker: bySymbol[item.symbol]),
+  ];
+});
+
 final signalDetailProvider = FutureProvider.family<SignalDetail?, String>((ref, slug) async {
   final scenario = ref.watch(fixtureScenarioProvider);
   if (scenario == FixtureScenario.loading) {

@@ -22,14 +22,18 @@ class MarketTickerController extends Controller
         $instruments = Instrument::query()
             ->whereIn('symbol', $symbols)
             ->with(['exchange', 'marketSnapshot'])
+            ->orderBy('symbol')
+            ->orderBy('id')
             ->get()
-            ->keyBy('symbol');
+            ->unique('symbol')
+            ->values();
 
-        $marketCache->refreshBatch($instruments->values()->all());
+        $marketCache->refreshBatch($instruments->all());
 
         $snapshots = Instrument::query()
-            ->whereIn('symbol', $symbols)
+            ->whereIn('id', $instruments->pluck('id'))
             ->with(['marketSnapshot', 'exchange'])
+            ->orderBy('symbol')
             ->get()
             ->filter(fn (Instrument $i) => $i->marketSnapshot !== null);
 

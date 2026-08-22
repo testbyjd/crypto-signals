@@ -44,9 +44,12 @@ class PerformanceCurve extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    assert(outcomes.isNotEmpty, 'Use PerformanceCurveEmptyState without return records.');
+    final ordered = [...outcomes]
+      ..sort((left, right) => left.closedAt.compareTo(right.closedAt));
     final values = <double>[0];
     var cumulative = 0.0;
-    for (final outcome in outcomes.reversed) {
+    for (final outcome in ordered) {
       cumulative += parseDisplayPrice(outcome.normalizedReturn) ?? 0;
       values.add(cumulative);
     }
@@ -64,6 +67,57 @@ class PerformanceCurve extends StatelessWidget {
         height: height,
         width: double.infinity,
         child: CustomPaint(painter: _PerformanceCurvePainter(values)),
+      ),
+    );
+  }
+}
+
+class PerformanceCurveEmptyState extends StatelessWidget {
+  const PerformanceCurveEmptyState({super.key, this.height = 156});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Performance curve unavailable because this range has no closed return records.',
+      child: Container(
+        constraints: BoxConstraints(minHeight: height),
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: AppColors.backgroundRaised,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
+        ),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.show_chart_rounded,
+                  color: AppColors.textMuted,
+                  size: 30,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'NO CLOSED RETURN RECORDS',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'The curve will begin after a triggered setup closes with a calculated return.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -89,44 +143,103 @@ class OutcomeBar extends StatelessWidget {
       label: 'Outcome distribution: $wins wins, $losses losses, $ambiguous ambiguous',
       child: Column(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: SizedBox(
-              height: 12,
-              child: Row(
-                children: [
-                  if (wins > 0)
-                    Expanded(
-                      flex: wins,
-                      child: const ColoredBox(color: AppColors.positive),
+          Container(
+            height: 36,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: AppColors.surfaceInteractive,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              children: [
+                if (wins > 0)
+                  Expanded(
+                    flex: wins,
+                    child: _OutcomeSegment(
+                      label: 'W',
+                      count: wins,
+                      color: AppColors.positive,
                     ),
-                  if (losses > 0)
-                    Expanded(
-                      flex: losses,
-                      child: const ColoredBox(color: AppColors.negative),
+                  ),
+                if (losses > 0)
+                  Expanded(
+                    flex: losses,
+                    child: _OutcomeSegment(
+                      label: 'L',
+                      count: losses,
+                      color: AppColors.negative,
                     ),
-                  if (ambiguous > 0)
-                    Expanded(
-                      flex: ambiguous,
-                      child: const ColoredBox(color: AppColors.caution),
+                  ),
+                if (ambiguous > 0)
+                  Expanded(
+                    flex: ambiguous,
+                    child: _OutcomeSegment(
+                      label: '?',
+                      count: ambiguous,
+                      color: AppColors.caution,
                     ),
-                  if (wins + losses + ambiguous == 0)
-                    const Expanded(child: ColoredBox(color: AppColors.surfaceInteractive)),
-                ],
-              ),
+                  ),
+                if (rawTotal == 0)
+                  const Expanded(
+                    child: Center(
+                      child: Text(
+                        'NO DECIDED OUTCOMES',
+                        style: TextStyle(
+                          color: AppColors.textMuted,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           const SizedBox(height: 12),
-          Row(
+          // Three legends in a fixed Row overflowed at large text sizes; the
+          // ambiguous count is a required disclosure and must not be clipped.
+          Wrap(
+            spacing: 16,
+            runSpacing: 8,
             children: [
               _Legend(label: 'WIN', value: wins, color: AppColors.positive, total: total),
-              const SizedBox(width: 16),
               _Legend(label: 'LOSS', value: losses, color: AppColors.negative, total: total),
-              const SizedBox(width: 16),
               _Legend(label: 'AMBIG.', value: ambiguous, color: AppColors.caution, total: total),
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _OutcomeSegment extends StatelessWidget {
+  const _OutcomeSegment({
+    required this.label,
+    required this.count,
+    required this.color,
+  });
+
+  final String label;
+  final int count;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: color,
+      child: Center(
+        child: Text(
+          '$label $count',
+          maxLines: 1,
+          overflow: TextOverflow.clip,
+          style: const TextStyle(
+            color: AppColors.background,
+            fontSize: 10,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
       ),
     );
   }
@@ -142,20 +255,21 @@ class _Legend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Row(
-        children: [
+    // Sizes to its content so it can sit in a Wrap and move to the next line
+    // at large text sizes instead of being clipped.
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
           Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
           const SizedBox(width: 6),
-          Expanded(
+          Flexible(
             child: Text(
               '$label $value · ${(value / total * 100).round()}%',
               maxLines: 1,
               style: const TextStyle(color: AppColors.textSecondary, fontSize: 10, fontWeight: FontWeight.w700),
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 }

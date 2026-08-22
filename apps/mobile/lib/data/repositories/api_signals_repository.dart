@@ -41,6 +41,7 @@ class ApiSignalsRepository implements SignalsRepository {
         homeJson: home,
         bootstrapJson: bootstrap,
         dailyBrief: dailyBrief,
+        serverTime: _serverTime(homeEnvelope) ?? _serverTime(bootstrapEnvelope),
       );
     } catch (error) {
       if (!isNetworkFailure(error)) {
@@ -140,20 +141,8 @@ class ApiSignalsRepository implements SignalsRepository {
         '/performance',
         queryParameters: {'range': range},
       );
-      final closedEnvelope = await _apiClient.getJson(
-        '/signals',
-        queryParameters: {'status': 'closed'},
-      );
       await _database.writeEntry(cacheKey, performanceEnvelope);
-      final recentClosed = unwrapList(closedEnvelope)
-          .map(mapSignalSummary)
-          .take(5)
-          .map(mapClosedOutcome)
-          .toList();
-      return mapPerformanceMetrics(
-        unwrapData(performanceEnvelope),
-        recentClosed: recentClosed,
-      );
+      return mapPerformanceMetrics(unwrapData(performanceEnvelope));
     } catch (error) {
       if (!isNetworkFailure(error)) {
         rethrow;
@@ -163,6 +152,32 @@ class ApiSignalsRepository implements SignalsRepository {
         throw ApiException('Unable to load performance while offline.', cause: error);
       }
       return mapPerformanceMetrics(unwrapData(cached));
+    }
+  }
+
+  @override
+  Future<List<Ticker>> fetchTickers(
+    List<String> symbols, {
+    FixtureScenario scenario = FixtureScenario.normal,
+  }) async {
+    if (symbols.isEmpty) return const [];
+    final normalized = symbols.map((symbol) => symbol.toUpperCase()).toSet().toList()
+      ..sort();
+    final cacheKey = 'tickers:${normalized.join(',')}';
+    try {
+      final envelope = await _apiClient.getJson(
+        '/markets/tickers',
+        queryParameters: {'symbols': normalized.join(',')},
+      );
+      await _database.writeEntry(cacheKey, envelope);
+      return unwrapList(envelope).map(mapTicker).toList(growable: false);
+    } catch (error) {
+      if (!isNetworkFailure(error)) rethrow;
+      final cached = await _database.readEntry(cacheKey);
+      if (cached == null) {
+        throw ApiException('Unable to load market tickers while offline.', cause: error);
+      }
+      return unwrapList(cached).map(mapTicker).toList(growable: false);
     }
   }
 
@@ -189,6 +204,14 @@ class ApiSignalsRepository implements SignalsRepository {
         FeedFilterStatus.closed => 'closed',
         FeedFilterStatus.all => 'all',
       };
+
+  DateTime? _serverTime(Map<String, dynamic> envelope) {
+    final meta = envelope['meta'];
+    if (meta is! Map<String, dynamic>) return null;
+    final value = meta['serverTime'];
+    if (value is! String || value.isEmpty) return null;
+    return parseUtcTimestamp(value);
+  }
 
   String _signalsCacheKey({
     required FeedFilterStatus status,

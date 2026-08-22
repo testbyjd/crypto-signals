@@ -32,6 +32,11 @@ abstract class SignalsRepository {
     FixtureScenario scenario = FixtureScenario.normal,
   });
 
+  Future<List<Ticker>> fetchTickers(
+    List<String> symbols, {
+    FixtureScenario scenario = FixtureScenario.normal,
+  });
+
   Future<LegalContent> fetchLegalContent();
 }
 

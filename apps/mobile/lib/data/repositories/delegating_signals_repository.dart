@@ -61,6 +61,14 @@ class DelegatingSignalsRepository implements SignalsRepository {
   }
 
   @override
+  Future<List<Ticker>> fetchTickers(
+    List<String> symbols, {
+    FixtureScenario scenario = FixtureScenario.normal,
+  }) {
+    return _active.fetchTickers(symbols, scenario: scenario);
+  }
+
+  @override
   Future<LegalContent> fetchLegalContent() {
     if (_useFixtures()) {
       return Future.value(fixtureLegalContent);

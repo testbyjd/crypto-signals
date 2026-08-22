@@ -24,11 +24,34 @@ void main() {
         'tp1HitRate': '0.3333',
         'averageReturn': '1.2500',
         'maxLosingStreak': 2,
+        'closedRecords': [
+          {
+            'slug': 'btc-win',
+            'pairLabel': 'BTC/USDT',
+            'direction': 'LONG',
+            'marketType': 'SPOT',
+            'outcome': 'WIN',
+            'closedAt': '2026-08-22T08:00:00Z',
+            'normalizedReturn': '2.5000',
+          },
+          {
+            'slug': 'eth-loss',
+            'pairLabel': 'ETH/USDT',
+            'direction': 'SHORT',
+            'marketType': 'FUTURES',
+            'outcome': 'LOSS',
+            'closedAt': '2026-08-21T08:00:00Z',
+            'normalizedReturn': '-1.0000',
+          },
+        ],
         'methodologyVersion': '1.0',
         'exclusionsNote': note,
       });
 
       expect(metrics.exclusionsNote, note);
+      expect(metrics.closedRecords, hasLength(2));
+      expect(metrics.returnRecords, hasLength(2));
+      expect(metrics.closedRecords.first.marketType, MarketType.spot);
     });
 
     test('maps degraded bootstrap health to delayed service state', () {
@@ -47,10 +70,60 @@ void main() {
             'message': 'Provider lag detected.',
           },
         },
+        serverTime: DateTime.parse('2026-08-22T08:01:00Z'),
       );
 
       expect(home.serviceHealth, ServiceHealth.delayed);
       expect(home.serviceMessage, 'Provider lag detected.');
+    });
+
+    test('derives exact live, delayed, stale and offline freshness states', () {
+      final now = DateTime.parse('2026-08-22T08:20:00Z');
+      expect(
+        deriveMarketFreshness(
+          providerHealth: ServiceHealth.healthy,
+          updatedAt: DateTime.parse('2026-08-22T08:19:00Z'),
+          serverTime: now,
+        ),
+        ServiceHealth.healthy,
+      );
+      expect(
+        deriveMarketFreshness(
+          providerHealth: ServiceHealth.healthy,
+          updatedAt: DateTime.parse('2026-08-22T08:15:00Z'),
+          serverTime: now,
+        ),
+        ServiceHealth.delayed,
+      );
+      expect(
+        deriveMarketFreshness(
+          providerHealth: ServiceHealth.healthy,
+          updatedAt: DateTime.parse('2026-08-22T08:00:00Z'),
+          serverTime: now,
+        ),
+        ServiceHealth.stale,
+      );
+      expect(
+        deriveMarketFreshness(
+          providerHealth: ServiceHealth.healthy,
+          updatedAt: DateTime.parse('2026-08-22T08:19:00Z'),
+          serverTime: now,
+          fromCache: true,
+        ),
+        ServiceHealth.offline,
+      );
+    });
+
+    test('maps locally served 24 hour volume', () {
+      final ticker = mapTicker({
+        'symbol': 'BTCUSDT',
+        'lastPrice': '62180.00',
+        'changePercent24h': '1.82',
+        'volume24h': '1234567.89000000',
+        'cachedAt': '2026-08-22T08:00:00Z',
+      });
+
+      expect(ticker.volume24h, '1234567.89000000');
     });
   });
 

@@ -1,5 +1,7 @@
 import 'package:crypto_signals/app/app.dart';
 import 'package:crypto_signals/core/providers/app_providers.dart';
+import 'package:crypto_signals/core/theme/app_theme.dart';
+import 'package:crypto_signals/core/widgets/metric_charts.dart';
 import 'package:crypto_signals/core/widgets/signal_widgets.dart';
 import 'package:crypto_signals/data/models/enums.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +16,7 @@ Future<void> pumpTestApp(
   bool onboardingCompleted = true,
   FixtureScenario scenario = FixtureScenario.normal,
   Size surfaceSize = const Size(390, 844),
+  double textScaleFactor = 1,
 }) async {
   SharedPreferences.setMockInitialValues({
     'onboarding_completed': onboardingCompleted,
@@ -22,6 +25,9 @@ Future<void> pumpTestApp(
   final prefs = await SharedPreferences.getInstance();
 
   await tester.binding.setSurfaceSize(surfaceSize);
+  tester.platformDispatcher.textScaleFactorTestValue = textScaleFactor;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -56,6 +62,13 @@ void main() {
       await tester.tap(find.byIcon(Icons.insights_outlined));
       await settleAsyncContent(tester);
       expect(find.text('Triggered signals'), findsOneWidget);
+      expect(find.byType(PerformanceCurve), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byType(OutcomeBar),
+        260,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byType(OutcomeBar), findsOneWidget);
 
       await tester.tap(find.byIcon(Icons.star_outline));
       await settleAsyncContent(tester);
@@ -116,5 +129,65 @@ void main() {
       expect(semantics.label, contains('/USDT'));
       expect(semantics.label, anyOf(contains('Long'), contains('Short')));
     });
+
+    testWidgets('performance curve has a scalable designed empty state', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark(),
+          home: const Scaffold(
+            body: SingleChildScrollView(
+              padding: EdgeInsets.all(18),
+              child: PerformanceCurveEmptyState(),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('NO CLOSED RETURN RECORDS'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final testCase in [
+      ('compact Android phone', const Size(360, 800), 1.3),
+      ('large text Android phone', const Size(412, 915), 2.0),
+    ]) {
+      testWidgets(
+        '${testCase.$1} has no card or navigation overflow',
+        (tester) async {
+          await pumpTestApp(
+            tester,
+            surfaceSize: testCase.$2,
+            textScaleFactor: testCase.$3,
+          );
+          await _expectScrollableHasNoLayoutExceptions(tester);
+
+          await tester.tap(find.byIcon(Icons.insights_outlined));
+          await settleAsyncContent(tester);
+          await _expectScrollableHasNoLayoutExceptions(tester);
+
+          await tester.tap(find.byIcon(Icons.star_outline));
+          await settleAsyncContent(tester);
+          await _expectScrollableHasNoLayoutExceptions(tester);
+        },
+      );
+    }
   });
+}
+
+Future<void> _expectScrollableHasNoLayoutExceptions(
+  WidgetTester tester,
+) async {
+  expect(tester.takeException(), isNull);
+  final scrollable = find.byType(Scrollable).first;
+  for (var index = 0; index < 14; index++) {
+    final state = tester.state<ScrollableState>(scrollable);
+    if (state.position.pixels >= state.position.maxScrollExtent) break;
+    await tester.drag(scrollable, const Offset(0, -480));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  }
 }

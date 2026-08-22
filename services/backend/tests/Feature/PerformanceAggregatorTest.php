@@ -39,6 +39,35 @@ class PerformanceAggregatorTest extends TestCase
         $this->assertSame('0.3333', $snapshot->win_rate);
     }
 
+    public function test_performance_api_uses_the_same_records_for_metrics_and_curve_data(): void
+    {
+        $publishedAt = CarbonImmutable::parse('2026-08-01T10:00:00Z');
+
+        $this->seedWinScenario($publishedAt);
+        $this->seedLossScenario($publishedAt->addHours(1));
+        $this->seedAmbiguousScenario($publishedAt->addHours(2));
+        $this->seedExpiredScenario($publishedAt->addHours(3));
+        $this->seedCancelledScenario($publishedAt->addHours(4));
+
+        CarbonImmutable::setTestNow($publishedAt->addDays(2));
+        $response = $this->getJson('/v1/performance?range=all');
+        CarbonImmutable::setTestNow();
+
+        $response->assertOk()->assertJsonPath('data.publishedCount', 5)
+            ->assertJsonPath('data.triggeredCount', 3)
+            ->assertJsonPath('data.wins', 1)
+            ->assertJsonPath('data.losses', 2)
+            ->assertJsonPath('data.confirmedLosses', 1)
+            ->assertJsonPath('data.ambiguous', 1)
+            ->assertJsonCount(5, 'data.closedRecords');
+
+        $records = collect($response->json('data.closedRecords'));
+        $this->assertSame(1, $records->where('outcome', 'WIN')->count());
+        $this->assertSame(1, $records->where('outcome', 'LOSS')->count());
+        $this->assertSame(1, $records->where('outcome', 'AMBIGUOUS')->count());
+        $this->assertSame(2, $records->whereNotNull('normalizedReturn')->count());
+    }
+
     private function seedWinScenario(CarbonImmutable $publishedAt): void
     {
         $builder = new PerformanceScenarioBuilder;

@@ -37,6 +37,9 @@ List<Override> testProviderOverrides({
       );
     }),
     legalContentProvider.overrideWith((ref) async => fixtureLegalContent),
+    watchlistMarketItemsProvider.overrideWith(
+      (ref) async => List.of(fixtureWatchlist),
+    ),
   ];
 }
 

@@ -81,6 +81,7 @@ enum SignalEventType {
 enum ServiceHealth {
   healthy('Live'),
   delayed('Delayed'),
+  stale('Stale'),
   offline('Offline');
 
   const ServiceHealth(this.label);

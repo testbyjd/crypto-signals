@@ -40,3 +40,12 @@ bool isPositiveChange(String change) {
   final parsed = double.tryParse(change.trim().replaceFirst('+', ''));
   return parsed == null ? false : parsed >= 0;
 }
+
+String formatCompactVolume(String? rawVolume) {
+  final value = double.tryParse(rawVolume ?? '');
+  if (value == null) return 'Not available';
+  if (value >= 1000000000) return '${(value / 1000000000).toStringAsFixed(2)}B';
+  if (value >= 1000000) return '${(value / 1000000).toStringAsFixed(2)}M';
+  if (value >= 1000) return '${(value / 1000).toStringAsFixed(2)}K';
+  return value.toStringAsFixed(2);
+}

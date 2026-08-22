@@ -70,6 +70,10 @@ class HomeController extends Controller
                     'changePercent24h' => $instrument->marketSnapshot?->change_percent_24h
                         ? number_format((float) $instrument->marketSnapshot->change_percent_24h, 2, '.', '')
                         : null,
+                    'volume24h' => $instrument->marketSnapshot?->volume_24h !== null
+                        ? number_format((float) $instrument->marketSnapshot->volume_24h, 8, '.', '')
+                        : null,
+                    'cachedAt' => $instrument->marketSnapshot?->cached_at?->utc()->toIso8601String(),
                 ])->values(),
                 'activeSignals' => SignalSummaryResource::collection($activeSignals),
                 'recentOutcomes' => SignalSummaryResource::collection($recentOutcomes),

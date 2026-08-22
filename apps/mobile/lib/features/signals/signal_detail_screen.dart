@@ -83,6 +83,10 @@ class SignalDetailScreen extends ConsumerWidget {
                 _SignalHero(detail: detail, hasCurrentSnapshot: hasCurrentSnapshot),
                 const SectionHeader(title: 'Setup levels'),
                 AppCard(
+                  semanticLabel:
+                      'Setup levels for ${summary.instrument.pairLabel}, risk reward ${riskReward.toStringAsFixed(2)}, '
+                      'potential gain ${potentialGain.toStringAsFixed(2)} percent, '
+                      'potential loss ${potentialLoss.toStringAsFixed(2)} percent',
                   padding: const EdgeInsets.all(12),
                   borderColor: AppColors.brandPrimary.withValues(alpha: 0.34),
                   gradient: AppGradients.surfaceGlow,
@@ -136,6 +140,7 @@ class SignalDetailScreen extends ConsumerWidget {
                 _TargetsCard(targets: detail.targets),
                 const SectionHeader(title: 'Rationale'),
                 AppCard(
+                  semanticLabel: 'Published rationale, ${detail.rationale}',
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -152,6 +157,8 @@ class SignalDetailScreen extends ConsumerWidget {
                 ),
                 const SectionHeader(title: 'Lifecycle timeline'),
                 AppCard(
+                  semanticLabel:
+                      'Lifecycle timeline with ${detail.events.length} events',
                   child: Column(
                     children: [
                       for (var index = 0; index < detail.events.length; index++)
@@ -173,6 +180,8 @@ class SignalDetailScreen extends ConsumerWidget {
                 ],
                 const SectionHeader(title: 'Transparency'),
                 AppCard(
+                  semanticLabel:
+                      'Transparency, methodology version ${detail.methodologyVersion}',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -236,6 +245,9 @@ class _SignalHero extends StatelessWidget {
     final signal = detail.summary;
     final isLong = signal.direction == SignalDirection.long;
     return AppCard(
+      semanticLabel:
+          '${signal.instrument.pairLabel}, ${signal.direction.label}, ${signal.status.label}, '
+          '${hasCurrentSnapshot ? 'current price' : 'last recorded price'} ${detail.currentPrice}',
       gradient: AppGradients.surfaceGlow,
       borderColor: AppColors.brandMagenta.withValues(alpha: 0.32),
       child: Column(
@@ -286,7 +298,7 @@ class _SignalHero extends StatelessWidget {
               StatusBadge(
                 label: signal.direction.label,
                 icon: isLong ? Icons.north_east_rounded : Icons.south_east_rounded,
-                tone: isLong ? BadgeTone.positive : BadgeTone.negative,
+                tone: isLong ? BadgeTone.brand : BadgeTone.magenta,
               ),
               StatusBadge(label: signal.status.label, icon: Icons.radar_rounded, tone: BadgeTone.brand),
               StatusBadge(
@@ -310,6 +322,9 @@ class _PublishedSnapshot extends StatelessWidget {
   Widget build(BuildContext context) {
     final summary = detail.summary;
     return AppCard(
+      semanticLabel:
+          'Published setup snapshot, immutable ID ${summary.id}, entry ${summary.entryZoneLabel}, '
+          'stop ${summary.stopLoss}, timeframe ${summary.timeframe}',
       child: Column(
         children: [
           Container(
@@ -356,9 +371,13 @@ class _TargetsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (targets.isEmpty) {
-      return const AppCard(child: Text('No targets were published for this setup.'));
+      return const AppCard(
+        semanticLabel: 'No targets were published for this setup',
+        child: Text('No targets were published for this setup.'),
+      );
     }
     return AppCard(
+      semanticLabel: '${targets.length} published targets',
       child: Column(
         children: [
           for (var index = 0; index < targets.length; index++) ...[
@@ -467,6 +486,9 @@ class _RevisionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppCard(
+      semanticLabel:
+          'Revision ${revision.revisionNumber}, ${revision.reason}, '
+          'published ${formatLocalTimestamp(revision.publishedAt)}',
       borderColor: AppColors.brandMagenta.withValues(alpha: 0.4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

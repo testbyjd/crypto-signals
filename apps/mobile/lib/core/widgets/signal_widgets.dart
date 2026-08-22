@@ -23,7 +23,7 @@ class SignalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isLong = signal.direction == SignalDirection.long;
-    final directionTone = isLong ? BadgeTone.positive : BadgeTone.negative;
+    final directionTone = isLong ? BadgeTone.brand : BadgeTone.magenta;
     final statusTone = switch (signal.status) {
       SignalStatus.targetHit => BadgeTone.positive,
       SignalStatus.stopHit => BadgeTone.negative,
@@ -326,6 +326,9 @@ class OutcomeChip extends StatelessWidget {
     };
 
     return AppCard(
+      semanticLabel:
+          '${outcome.pairLabel}, ${outcome.direction.label}, ${outcome.outcome.label}, '
+          'normalized return ${outcome.normalizedReturn}',
       padding: const EdgeInsets.all(13),
       child: Row(
         children: [

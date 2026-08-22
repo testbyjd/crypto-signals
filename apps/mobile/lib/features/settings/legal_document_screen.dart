@@ -23,6 +23,7 @@ class LegalDocumentScreen extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           AppCard(
+            semanticLabel: '$title document, $url',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

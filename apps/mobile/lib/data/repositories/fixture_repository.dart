@@ -64,6 +64,30 @@ class FixtureRepository implements SignalsRepository {
   }
 
   @override
+  Future<List<Ticker>> fetchTickers(
+    List<String> symbols, {
+    FixtureScenario scenario = FixtureScenario.normal,
+  }) async {
+    await _simulateLatency(scenario);
+    if (scenario == FixtureScenario.error) {
+      throw Exception('Unable to load market tickers.');
+    }
+    final normalized = symbols.map((symbol) => symbol.toUpperCase()).toSet();
+    return fixtureWatchlist
+        .where((item) => normalized.contains(item.symbol))
+        .map(
+          (item) => Ticker(
+            symbol: item.symbol,
+            price: item.price,
+            changePercent24h: item.changePercent24h,
+            updatedAt: item.updatedAt,
+            volume24h: item.volume24h,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  @override
   Future<LegalContent> fetchLegalContent() async {
     return fixtureLegalContent;
   }

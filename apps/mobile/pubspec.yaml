@@ -39,6 +39,7 @@ flutter:
   assets:
     - assets/brand/impax24_mark.png
     - assets/brand/impax24_mark_small.png
+    - assets/coins/
   fonts:
     - family: BebasNeue
       fonts:

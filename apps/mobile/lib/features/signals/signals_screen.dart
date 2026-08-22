@@ -41,19 +41,34 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
       search: _search,
     );
     final signalsAsync = ref.watch(signalsFeedProvider(filters));
+    final freshnessAsync = ref.watch(homeDataProvider);
 
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 66,
-        title: const Text('SIGNALS'),
-        actions: const [
+        title: const FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text('SIGNALS'),
+        ),
+        actions: [
           Padding(
-            padding: EdgeInsets.only(right: 18),
+            padding: const EdgeInsets.only(right: 18),
             child: Center(
-              child: StatusBadge(
-                label: 'LIVE DESK',
-                icon: Icons.radar_rounded,
-                tone: BadgeTone.brand,
+              child: SizedBox(
+                width: 92,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: freshnessAsync.when(
+                    data: (home) => FreshnessBadge(
+                      health: home.serviceHealth,
+                    ),
+                    loading: () => const SizedBox.shrink(),
+                    error: (_, __) => const FreshnessBadge(
+                      health: ServiceHealth.offline,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),

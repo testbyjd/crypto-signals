@@ -134,12 +134,14 @@ class Ticker {
     required this.price,
     required this.changePercent24h,
     required this.updatedAt,
+    this.volume24h,
   });
 
   final String symbol;
   final String price;
   final String changePercent24h;
   final DateTime updatedAt;
+  final String? volume24h;
 }
 
 class DailyBrief {
@@ -161,6 +163,7 @@ class ClosedSignalOutcome {
     required this.slug,
     required this.pairLabel,
     required this.direction,
+    required this.marketType,
     required this.outcome,
     required this.closedAt,
     required this.normalizedReturn,
@@ -169,6 +172,7 @@ class ClosedSignalOutcome {
   final String slug;
   final String pairLabel;
   final SignalDirection direction;
+  final MarketType marketType;
   final SignalOutcome outcome;
   final DateTime closedAt;
   final String normalizedReturn;
@@ -189,7 +193,7 @@ class PerformanceMetrics {
     required this.ambiguousCount,
     required this.outcomeDistribution,
     required this.targetHitRates,
-    required this.recentClosed,
+    required this.closedRecords,
     required this.methodologyVersion,
     required this.exclusionsNote,
   });
@@ -207,7 +211,14 @@ class PerformanceMetrics {
   final int ambiguousCount;
   final Map<SignalOutcome, int> outcomeDistribution;
   final Map<String, double> targetHitRates;
-  final List<ClosedSignalOutcome> recentClosed;
+  final List<ClosedSignalOutcome> closedRecords;
+
+  List<ClosedSignalOutcome> get returnRecords => closedRecords
+      .where((record) => record.normalizedReturn != '—')
+      .toList(growable: false);
+
+  List<ClosedSignalOutcome> get recentClosed =>
+      closedRecords.take(5).toList(growable: false);
   final String methodologyVersion;
   final String exclusionsNote;
 }
@@ -219,6 +230,7 @@ class WatchlistItem {
     required this.price,
     required this.changePercent24h,
     required this.updatedAt,
+    this.volume24h,
     this.alertPrice,
     this.alertEnabled = false,
   });
@@ -228,19 +240,22 @@ class WatchlistItem {
   final String price;
   final String changePercent24h;
   final DateTime updatedAt;
+  final String? volume24h;
   final String? alertPrice;
   final bool alertEnabled;
 
   WatchlistItem copyWith({
     String? alertPrice,
     bool? alertEnabled,
+    Ticker? ticker,
   }) {
     return WatchlistItem(
       symbol: symbol,
       pairLabel: pairLabel,
-      price: price,
-      changePercent24h: changePercent24h,
-      updatedAt: updatedAt,
+      price: ticker?.price ?? price,
+      changePercent24h: ticker?.changePercent24h ?? changePercent24h,
+      updatedAt: ticker?.updatedAt ?? updatedAt,
+      volume24h: ticker?.volume24h ?? volume24h,
       alertPrice: alertPrice ?? this.alertPrice,
       alertEnabled: alertEnabled ?? this.alertEnabled,
     );

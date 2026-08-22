@@ -17,6 +17,10 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final homeAsync = ref.watch(homeDataProvider);
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    // The card's content scales with the text, so a flat +24px allowance was
+    // far short at large accessibility sizes and the strip clipped its cards.
+    final tickerStripHeight = 164.0 * textScale.clamp(1.0, 2.0);
 
     return Scaffold(
       appBar: AppBar(
@@ -25,7 +29,7 @@ class HomeScreen extends ConsumerWidget {
         title: const BrandLockup(),
         actions: [
           homeAsync.maybeWhen(
-            data: (home) => _LivePill(health: home.serviceHealth),
+            data: (home) => FreshnessBadge(health: home.serviceHealth),
             orElse: () => const SizedBox.shrink(),
           ),
           IconButton(
@@ -60,7 +64,7 @@ class HomeScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 14),
               SizedBox(
-                height: 164,
+                height: tickerStripHeight,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -124,6 +128,9 @@ class HomeScreen extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 18),
                 child: AppCard(
+                  semanticLabel:
+                      'Daily brief, ${home.dailyBrief.title}, ${home.dailyBrief.summary}, '
+                      'published ${formatRelativeAge(home.dailyBrief.publishedAt)}',
                   gradient: AppGradients.surfaceGlow,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -262,6 +269,9 @@ class _FeaturedSetup extends StatelessWidget {
     final target = SignalTarget(sequence: 1, price: signal.nearestTarget);
     final rr = setupRiskReward(signal, [target]);
     return AppCard(
+      semanticLabel:
+          'Featured setup, ${signal.instrument.pairLabel}, ${signal.direction.label}, '
+          'entry ${signal.entryZoneLabel}, target ${signal.nearestTarget}, stop ${signal.stopLoss}',
       onTap: onTap,
       padding: const EdgeInsets.all(15),
       borderColor: AppColors.brandPrimary.withValues(alpha: 0.38),
@@ -290,7 +300,9 @@ class _FeaturedSetup extends StatelessWidget {
                 icon: signal.direction == SignalDirection.long
                     ? Icons.north_east_rounded
                     : Icons.south_east_rounded,
-                tone: signal.direction == SignalDirection.long ? BadgeTone.positive : BadgeTone.negative,
+                tone: signal.direction == SignalDirection.long
+                    ? BadgeTone.brand
+                    : BadgeTone.magenta,
               ),
             ],
           ),
@@ -346,6 +358,8 @@ class _TodayPerformance extends StatelessWidget {
     final wins = today.where((item) => item.outcome == SignalOutcome.win).length;
     final losses = today.where((item) => item.outcome == SignalOutcome.loss).length;
     return AppCard(
+      semanticLabel:
+          "Today's performance, $wins wins, $losses losses, ${home.activeSignals.length} active signals",
       child: Row(
         children: [
           _TodayMetric(label: 'WINS', value: wins, color: AppColors.positive, icon: Icons.arrow_upward),
@@ -380,35 +394,6 @@ class _TodayMetric extends StatelessWidget {
             const SizedBox(height: 5),
             Text('$value', style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.w900)),
             Text(label, style: const TextStyle(color: AppColors.textMuted, fontSize: 9, fontWeight: FontWeight.w800)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _LivePill extends StatelessWidget {
-  const _LivePill({required this.health});
-  final ServiceHealth health;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = health == ServiceHealth.healthy ? AppColors.positive : AppColors.caution;
-    return Semantics(
-      label: 'Service ${health.label}',
-      child: Container(
-        margin: const EdgeInsets.only(right: 2),
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.09),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withValues(alpha: 0.28)),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.circle, size: 7, color: color),
-            const SizedBox(width: 5),
-            Text(health.label.toUpperCase(), style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w800)),
           ],
         ),
       ),

@@ -389,6 +389,13 @@ components:
                   changePercent24h:
                     type: string
                     nullable: true
+                  volume24h:
+                    type: string
+                    nullable: true
+                  cachedAt:
+                    type: string
+                    format: date-time
+                    nullable: true
             activeSignals:
               type: array
               items:
@@ -543,6 +550,7 @@ components:
             - sampleSize
             - wins
             - losses
+            - confirmedLosses
             - expired
             - cancelled
             - notTriggered
@@ -550,6 +558,7 @@ components:
             - methodologyVersion
             - exclusionsNote
             - calculatedAt
+            - closedRecords
           properties:
             range:
               type: string
@@ -561,6 +570,10 @@ components:
               type: integer
             losses:
               type: integer
+              description: Headline losses, including ambiguous outcomes per methodology.
+            confirmedLosses:
+              type: integer
+              description: Loss outcomes excluding separately reported ambiguous outcomes.
             expired:
               type: integer
             cancelled:
@@ -583,11 +596,23 @@ components:
               type: integer
             tp1Eligible:
               type: integer
+            tp2HitCount:
+              type: integer
+            tp3HitCount:
+              type: integer
             averageReturn:
+              type: string
+              nullable: true
+            medianReturn:
               type: string
               nullable: true
             maxLosingStreak:
               type: integer
+            closedRecords:
+              type: array
+              description: Range-filtered records used by the aggregates and performance curve.
+              items:
+                $ref: '#/components/schemas/PerformanceClosedRecord'
             methodologyVersion:
               type: string
             exclusionsNote:
@@ -598,6 +623,29 @@ components:
               format: date-time
         meta:
           $ref: '#/components/schemas/Meta'
+    PerformanceClosedRecord:
+      type: object
+      required: [slug, pairLabel, direction, marketType, outcome, closedAt, normalizedReturn]
+      properties:
+        slug:
+          type: string
+        pairLabel:
+          type: string
+        direction:
+          type: string
+          enum: [LONG, SHORT]
+        marketType:
+          type: string
+          enum: [SPOT, FUTURES]
+        outcome:
+          type: string
+          enum: [WIN, LOSS, AMBIGUOUS, EXPIRED, CANCELLED, NOT_TRIGGERED]
+        closedAt:
+          type: string
+          format: date-time
+        normalizedReturn:
+          type: string
+          nullable: true
     TickerListResponse:
       type: object
       required: [data, meta]
@@ -623,6 +671,9 @@ components:
           type: string
           nullable: true
         low24h:
+          type: string
+          nullable: true
+        volume24h:
           type: string
           nullable: true
         cachedAt:

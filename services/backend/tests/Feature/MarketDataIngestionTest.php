@@ -25,6 +25,12 @@ class MarketDataIngestionTest extends TestCase
             $result['instruments'],
             MarketSnapshot::query()->where('provider', 'mock')->count(),
         );
+        $this->assertDatabaseMissing('market_snapshots', ['volume_24h' => null]);
+
+        $this->getJson('/v1/markets/tickers?symbols=BTCUSDT,ETHUSDT')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.volume24h', '1234567.89000000');
     }
 
     public function test_candle_ingestion_upserts_ohlcv_rows(): void

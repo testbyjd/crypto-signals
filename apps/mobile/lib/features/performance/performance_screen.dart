@@ -29,15 +29,33 @@ class _PerformanceScreenState extends ConsumerState<PerformanceScreen> {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 66,
-        title: const Text('PERFORMANCE'),
+        // Display headings are set in a condensed face at a large size; letting
+        // them scale to 2x overflowed the bar. The heading stays readable and
+        // body copy is unaffected.
+        title: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.3,
+          child: const FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text('PERFORMANCE'),
+          ),
+        ),
         actions: const [
           Padding(
             padding: EdgeInsets.only(right: 18),
             child: Center(
-              child: StatusBadge(
-                label: 'VERIFIED RECORD',
-                icon: Icons.verified_user_outlined,
-                tone: BadgeTone.brand,
+              child: SizedBox(
+                // A fixed 150 left the scaled title nowhere to go and the app
+                // bar overflowed at large text sizes.
+                width: 118,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: StatusBadge(
+                    label: 'VERIFIED RECORD',
+                    icon: Icons.verified_user_outlined,
+                    tone: BadgeTone.brand,
+                  ),
+                ),
               ),
             ),
           ),
@@ -63,6 +81,9 @@ class _PerformanceScreenState extends ConsumerState<PerformanceScreen> {
               _RecordHeader(metrics: metrics),
               const SectionHeader(title: 'Performance curve'),
               AppCard(
+                semanticLabel:
+                    'Performance curve for ${_dateRangeLabel(metrics.rangeLabel)} with '
+                    '${metrics.returnRecords.length} closed return records',
                 gradient: AppGradients.surfaceGlow,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -84,9 +105,13 @@ class _PerformanceScreenState extends ConsumerState<PerformanceScreen> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                '${metrics.averageReturn > 0 ? '+' : ''}${metrics.averageReturn.toStringAsFixed(1)}% average',
+                                metrics.returnRecords.isEmpty
+                                    ? 'No closed return data'
+                                    : '${metrics.averageReturn > 0 ? '+' : ''}${metrics.averageReturn.toStringAsFixed(1)}% average',
                                 style: TextStyle(
-                                  color: metrics.averageReturn > 0
+                                  color: metrics.returnRecords.isEmpty
+                                      ? AppColors.textSecondary
+                                      : metrics.averageReturn > 0
                                       ? AppColors.positive
                                       : metrics.averageReturn < 0
                                           ? AppColors.negative
@@ -99,13 +124,16 @@ class _PerformanceScreenState extends ConsumerState<PerformanceScreen> {
                           ),
                         ),
                         Text(
-                          '${metrics.recentClosed.length} recent closes',
+                          '${metrics.returnRecords.length} return records',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
                     ),
                     const SizedBox(height: 13),
-                    PerformanceCurve(outcomes: metrics.recentClosed),
+                    if (metrics.returnRecords.isEmpty)
+                      const PerformanceCurveEmptyState()
+                    else
+                      PerformanceCurve(outcomes: metrics.returnRecords),
                   ],
                 ),
               ),
@@ -113,29 +141,34 @@ class _PerformanceScreenState extends ConsumerState<PerformanceScreen> {
               _MetricGrid(metrics: metrics),
               const SectionHeader(title: 'Win / loss chart'),
               AppCard(
+                semanticLabel:
+                    'Win loss chart: ${metrics.wins} wins, ${metrics.losses} headline losses, '
+                    '${metrics.ambiguousCount} ambiguous',
                 child: OutcomeBar(
                   wins: metrics.wins,
-                  losses: metrics.losses,
+                  losses:
+                      metrics.outcomeDistribution[SignalOutcome.loss] ?? 0,
                   ambiguous: metrics.ambiguousCount,
                 ),
               ),
               const SectionHeader(title: 'Outcome distribution'),
-              AppCard(child: _OutcomeDistribution(metrics: metrics)),
-              const SectionHeader(title: 'Target hit rates'),
-              AppCard(child: _TargetRates(metrics: metrics)),
-              const SectionHeader(title: 'Monthly breakdown'),
-              _MonthlyBreakdown(outcomes: metrics.recentClosed),
-              const SectionHeader(title: 'Long vs short'),
-              _DirectionComparison(outcomes: metrics.recentClosed),
-              const SectionHeader(title: 'Spot vs futures'),
-              const AppCard(
-                child: _UnavailableBreakdown(
-                  message:
-                      'The current aggregate snapshot does not include market type on recent results. No split is inferred.',
-                ),
+              AppCard(
+                semanticLabel: 'Outcome distribution for ${_dateRangeLabel(metrics.rangeLabel)}',
+                child: _OutcomeDistribution(metrics: metrics),
               ),
+              const SectionHeader(title: 'Target hit rates'),
+              AppCard(
+                semanticLabel: 'Target hit rates for ${_dateRangeLabel(metrics.rangeLabel)}',
+                child: _TargetRates(metrics: metrics),
+              ),
+              const SectionHeader(title: 'Monthly breakdown'),
+              _MonthlyBreakdown(outcomes: metrics.closedRecords),
+              const SectionHeader(title: 'Long vs short'),
+              _DirectionComparison(outcomes: metrics.closedRecords),
+              const SectionHeader(title: 'Spot vs futures'),
+              _MarketTypeComparison(outcomes: metrics.closedRecords),
               const SectionHeader(title: 'Best & worst recent setup'),
-              _BestWorst(outcomes: metrics.recentClosed),
+              _BestWorst(outcomes: metrics.returnRecords),
               const SectionHeader(title: 'Recent closed signals'),
               if (metrics.recentClosed.isEmpty)
                 const EmptyStateView(
@@ -152,6 +185,8 @@ class _PerformanceScreenState extends ConsumerState<PerformanceScreen> {
                 ),
               const SectionHeader(title: 'Methodology & exclusions'),
               AppCard(
+                semanticLabel:
+                    'Performance methodology version ${metrics.methodologyVersion} and exclusions disclosure',
                 borderColor: AppColors.caution.withValues(alpha: 0.35),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -211,6 +246,7 @@ class _RangeSelector extends StatelessWidget {
               child: Semantics(
                 button: true,
                 selected: selected == range.$1,
+                label: '${range.$2} performance range',
                 child: InkWell(
                   onTap: () => onSelected(range.$1),
                   borderRadius: BorderRadius.circular(11),
@@ -247,6 +283,10 @@ class _RecordHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppCard(
+      semanticLabel:
+          'Transparent track record, ${metrics.triggeredCount} triggered signals, '
+          '${metrics.totalPublished} published, sample size ${metrics.triggeredCount}, '
+          '${_dateRangeLabel(metrics.rangeLabel)}, methodology version ${metrics.methodologyVersion}',
       gradient: AppGradients.surfaceGlow,
       borderColor: AppColors.brandPrimary.withValues(alpha: 0.35),
       child: Column(
@@ -328,7 +368,9 @@ class _MetricGrid extends StatelessWidget {
               child: _MetricCard(
                 title: 'Wins / Losses',
                 value: '${metrics.wins} / ${metrics.losses}',
-                subtitle: 'Closed triggered setups',
+                subtitle: metrics.ambiguousCount > 0
+                    ? 'Headline losses include ${metrics.ambiguousCount} ambiguous'
+                    : 'Closed triggered setups',
                 icon: Icons.compare_arrows_rounded,
               ),
             ),
@@ -350,9 +392,13 @@ class _MetricGrid extends StatelessWidget {
             Expanded(
               child: _MetricCard(
                 title: 'Avg normalized return',
-                value: '${metrics.averageReturn > 0 ? '+' : ''}${metrics.averageReturn.toStringAsFixed(1)}%',
+                value: metrics.returnRecords.isEmpty
+                    ? 'Not available'
+                    : '${metrics.averageReturn > 0 ? '+' : ''}${metrics.averageReturn.toStringAsFixed(1)}%',
                 icon: Icons.show_chart_rounded,
-                valueColor: metrics.averageReturn > 0
+                valueColor: metrics.returnRecords.isEmpty
+                    ? AppColors.textSecondary
+                    : metrics.averageReturn > 0
                     ? AppColors.positive
                     : metrics.averageReturn < 0
                         ? AppColors.negative
@@ -401,6 +447,7 @@ class _MetricCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppCard(
+      semanticLabel: '$title $value${subtitle == null ? '' : ', $subtitle'}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -473,13 +520,19 @@ class _TargetRates extends StatelessWidget {
               final count = (entry.value * metrics.tp1Eligible).round();
               return Column(
                 children: [
+                  // The hit-rate line carries its sample count, which is a
+                  // required disclosure, so it must wrap rather than clip.
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(entry.key, style: const TextStyle(color: AppColors.positive, fontWeight: FontWeight.w900)),
-                      const Spacer(),
-                      Text(
-                        formatPercentWithCount(entry.value, count, metrics.tp1Eligible),
-                        style: Theme.of(context).textTheme.bodySmall,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          formatPercentWithCount(entry.value, count, metrics.tp1Eligible),
+                          textAlign: TextAlign.end,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                       ),
                     ],
                   ),
@@ -517,10 +570,12 @@ class _MonthlyBreakdown extends StatelessWidget {
     }
     if (groups.isEmpty) {
       return const AppCard(
+        semanticLabel: 'Monthly breakdown unavailable',
         child: _UnavailableBreakdown(message: 'No monthly rows are available in this snapshot.'),
       );
     }
     return AppCard(
+      semanticLabel: 'Monthly performance breakdown',
       child: Column(
         children: [
           for (var index = 0; index < groups.entries.length; index++) ...[
@@ -529,15 +584,20 @@ class _MonthlyBreakdown extends StatelessWidget {
                 final entry = groups.entries.elementAt(index);
                 final wins = entry.value.where((item) => item.outcome == SignalOutcome.win).length;
                 final losses = entry.value.where((item) => item.outcome == SignalOutcome.loss).length;
-                return Row(
-                  children: [
-                    Expanded(child: Text(entry.key, style: Theme.of(context).textTheme.titleMedium)),
-                    Text('↑ $wins wins', style: const TextStyle(color: AppColors.positive, fontWeight: FontWeight.w700)),
-                    const SizedBox(width: 12),
-                    Text('↓ $losses losses', style: const TextStyle(color: AppColors.negative, fontWeight: FontWeight.w700)),
-                    const SizedBox(width: 9),
-                    Text('n=${entry.value.length}', style: Theme.of(context).textTheme.bodySmall),
-                  ],
+                return Semantics(
+                  label:
+                      '${entry.key}, $wins wins, $losses losses, sample ${entry.value.length}',
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 5,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(entry.key, style: Theme.of(context).textTheme.titleMedium),
+                      Text('↑ $wins wins', style: const TextStyle(color: AppColors.positive, fontWeight: FontWeight.w700)),
+                      Text('↓ $losses losses', style: const TextStyle(color: AppColors.negative, fontWeight: FontWeight.w700)),
+                      Text('n=${entry.value.length}', style: Theme.of(context).textTheme.bodySmall),
+                    ],
+                  ),
                 );
               },
             ),
@@ -559,9 +619,9 @@ class _DirectionComparison extends StatelessWidget {
     final shorts = outcomes.where((item) => item.direction == SignalDirection.short).toList();
     return Row(
       children: [
-        Expanded(child: _DirectionCard(label: 'LONG', outcomes: longs, icon: Icons.north_east_rounded, color: AppColors.positive)),
+        Expanded(child: _DirectionCard(label: 'LONG', outcomes: longs, icon: Icons.north_east_rounded, color: AppColors.brandTealBright)),
         const SizedBox(width: 10),
-        Expanded(child: _DirectionCard(label: 'SHORT', outcomes: shorts, icon: Icons.south_east_rounded, color: AppColors.negative)),
+        Expanded(child: _DirectionCard(label: 'SHORT', outcomes: shorts, icon: Icons.south_east_rounded, color: AppColors.brandMagentaBright)),
       ],
     );
   }
@@ -579,6 +639,8 @@ class _DirectionCard extends StatelessWidget {
     final wins = outcomes.where((item) => item.outcome == SignalOutcome.win).length;
     final losses = outcomes.where((item) => item.outcome == SignalOutcome.loss).length;
     return AppCard(
+      semanticLabel:
+          '$label direction, $wins wins, $losses losses, sample ${outcomes.length}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -594,6 +656,90 @@ class _DirectionCard extends StatelessWidget {
   }
 }
 
+class _MarketTypeComparison extends StatelessWidget {
+  const _MarketTypeComparison({required this.outcomes});
+
+  final List<ClosedSignalOutcome> outcomes;
+
+  @override
+  Widget build(BuildContext context) {
+    final spot = outcomes
+        .where((item) => item.marketType == MarketType.spot)
+        .toList(growable: false);
+    final futures = outcomes
+        .where((item) => item.marketType == MarketType.futures)
+        .toList(growable: false);
+    return Row(
+      children: [
+        Expanded(
+          child: _MarketTypeCard(
+            label: 'SPOT',
+            icon: Icons.hexagon_outlined,
+            outcomes: spot,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _MarketTypeCard(
+            label: 'FUTURES',
+            icon: Icons.candlestick_chart_outlined,
+            outcomes: futures,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MarketTypeCard extends StatelessWidget {
+  const _MarketTypeCard({
+    required this.label,
+    required this.icon,
+    required this.outcomes,
+  });
+
+  final String label;
+  final IconData icon;
+  final List<ClosedSignalOutcome> outcomes;
+
+  @override
+  Widget build(BuildContext context) {
+    final wins = outcomes
+        .where((item) => item.outcome == SignalOutcome.win)
+        .length;
+    final losses = outcomes
+        .where((item) => item.outcome == SignalOutcome.loss)
+        .length;
+    return AppCard(
+      semanticLabel:
+          '$label market, $wins wins, $losses losses, sample ${outcomes.length}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: AppColors.brandTealBright, size: 20),
+          const SizedBox(height: 8),
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 7),
+          Text(
+            '$wins wins · $losses losses',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          Text(
+            'sample n=${outcomes.length}',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _BestWorst extends StatelessWidget {
   const _BestWorst({required this.outcomes});
   final List<ClosedSignalOutcome> outcomes;
@@ -601,7 +747,12 @@ class _BestWorst extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (outcomes.isEmpty) {
-      return const AppCard(child: _UnavailableBreakdown(message: 'No recent setup return values are available.'));
+      return const AppCard(
+        semanticLabel: 'Best and worst recent setup unavailable',
+        child: _UnavailableBreakdown(
+          message: 'No recent setup return values are available.',
+        ),
+      );
     }
     final sorted = [...outcomes]
       ..sort((a, b) => (parseDisplayPrice(b.normalizedReturn) ?? 0).compareTo(parseDisplayPrice(a.normalizedReturn) ?? 0));
@@ -634,6 +785,8 @@ class _SetupResult extends StatelessWidget {
             ? Icons.arrow_downward_rounded
             : Icons.horizontal_rule_rounded;
     return AppCard(
+      semanticLabel:
+          '$label recent setup, ${outcome.pairLabel}, normalized return ${outcome.normalizedReturn}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

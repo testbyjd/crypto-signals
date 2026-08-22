@@ -57,7 +57,7 @@ class PerformanceAggregator
     public function signalsForRange(string $rangeKey, string $marketTypeFilter): Collection
     {
         $query = Signal::query()
-            ->with(['instrument', 'targets'])
+            ->with(['instrument.exchange', 'targets', 'events'])
             ->whereNotNull('published_at');
 
         if ($rangeKey !== 'all') {

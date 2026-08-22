@@ -18,6 +18,13 @@ class CryptoSignalsApp extends ConsumerWidget {
       theme: AppTheme.dark(),
       routerConfig: router,
       debugShowCheckedModeBanner: false,
+      // Android can request up to 2x text. The dense market layouts hold
+      // together to about 1.6x; beyond that cards and bars start clipping, and
+      // clipped numbers are worse for the user than slightly smaller ones.
+      builder: (context, child) => MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.6,
+        child: child ?? const SizedBox.shrink(),
+      ),
     );
   }
 }

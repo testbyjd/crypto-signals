@@ -41,7 +41,9 @@ class AppShell extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: SizedBox(
-            height: 70,
+            // Labels and icons grow with the user's text size, so a flat 70
+            // clipped the bar at large accessibility scales.
+            height: 70 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6),
             child: Row(
               children: [
                 for (var index = 0; index < tabs.length; index++)
@@ -125,8 +127,12 @@ class _NavigationItem extends StatelessWidget {
                   child: SizedBox(height: 3),
                 ),
               ),
-            Column(
+            // Positioned.fill gives the content tight constraints; inside a
+            // bare Stack the FittedBox was unbounded and never scaled down.
+            Positioned.fill(
+              child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
                   selected ? tab.selectedIcon : tab.icon,
@@ -134,17 +140,24 @@ class _NavigationItem extends StatelessWidget {
                   size: 24,
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  tab.label.toUpperCase(),
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: selected ? AppColors.textPrimary : AppColors.textMuted,
-                    fontSize: 8.5,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                    letterSpacing: 0.35,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    tab.label.toUpperCase(),
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: selected
+                          ? AppColors.textPrimary
+                          : AppColors.textMuted,
+                      fontSize: 8.5,
+                      fontWeight:
+                          selected ? FontWeight.w800 : FontWeight.w600,
+                      letterSpacing: 0.35,
+                    ),
                   ),
                 ),
               ],
+              ),
             ),
           ],
         ),

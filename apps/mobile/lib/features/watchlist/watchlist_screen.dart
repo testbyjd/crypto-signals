@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers/app_providers.dart';
+import '../../core/providers/repository_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/common_widgets.dart';
@@ -181,68 +182,87 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
   @override
   Widget build(BuildContext context) {
     final scenario = ref.watch(fixtureScenarioProvider);
-    if (scenario == FixtureScenario.error) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('WATCHLIST')),
-        body: ErrorStateView(
-          message: 'Unable to load watchlist.',
-          onRetry: () => ref.invalidate(watchlistItemsProvider),
-        ),
-      );
-    }
-    if (scenario == FixtureScenario.loading) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('WATCHLIST')),
-        body: const LoadingSkeleton(lines: 5),
-      );
-    }
-
-    final items = ref.watch(watchlistItemsProvider);
+    final itemsAsync = ref.watch(watchlistMarketItemsProvider);
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 66,
-        title: const Text('WATCHLIST'),
+        title: const FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text('WATCHLIST'),
+        ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 10),
-            child: FilledButton.icon(
-              onPressed: _openAddSheet,
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('ADD PAIR'),
+            child: SizedBox(
+              width: 132,
+              child: FilledButton.icon(
+                onPressed: _openAddSheet,
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('ADD PAIR'),
+                ),
+              ),
             ),
           ),
         ],
       ),
-      body: items.isEmpty
-          ? EmptyStateView(
+      body: itemsAsync.when(
+        loading: () => const LoadingSkeleton(lines: 5),
+        error: (error, _) => ErrorStateView(
+          message: error.toString(),
+          onRetry: () => ref.invalidate(watchlistMarketItemsProvider),
+        ),
+        data: (items) {
+          if (items.isEmpty) {
+            return const EmptyStateView(
               title: 'Your watchlist is empty',
               message: 'Add pairs to track prices locally on this device.',
               icon: Icons.star_outline,
-            )
-          : ListView.builder(
+            );
+          }
+          final showStatus = scenario == FixtureScenario.offline ||
+              scenario == FixtureScenario.stale;
+          return RefreshIndicator(
+            color: AppColors.brandPrimary,
+            onRefresh: () async => ref.invalidate(watchlistMarketItemsProvider),
+            child: ListView.builder(
               padding: const EdgeInsets.only(bottom: 28),
-              itemCount: items.length + (scenario == FixtureScenario.offline || scenario == FixtureScenario.stale ? 1 : 0),
+              itemCount: items.length + (showStatus ? 1 : 0),
               itemBuilder: (context, index) {
-                if ((scenario == FixtureScenario.offline || scenario == FixtureScenario.stale) && index == 0) {
+                if (showStatus && index == 0) {
                   return ServiceStatusBanner(
-                    health: scenario == FixtureScenario.offline ? ServiceHealth.offline : ServiceHealth.delayed,
+                    health: scenario == FixtureScenario.offline
+                        ? ServiceHealth.offline
+                        : ServiceHealth.stale,
                     message: scenario == FixtureScenario.offline
                         ? 'Showing locally stored watchlist prices while offline.'
-                        : 'Watchlist prices may be delayed.',
+                        : 'Watchlist prices are stale.',
                   );
                 }
-                final itemIndex = index - ((scenario == FixtureScenario.offline || scenario == FixtureScenario.stale) ? 1 : 0);
+                final itemIndex = index - (showStatus ? 1 : 0);
                 final item = items[itemIndex];
                 return Padding(
-                  padding: EdgeInsets.fromLTRB(18, itemIndex == 0 ? 10 : 0, 18, 11),
+                  padding: EdgeInsets.fromLTRB(
+                    18,
+                    itemIndex == 0 ? 10 : 0,
+                    18,
+                    11,
+                  ),
                   child: _MarketCard(
                     item: item,
                     onConfigureAlert: () => _openAlertSheet(item),
-                    onRemove: () => ref.read(watchlistItemsStateProvider.notifier).remove(item.symbol),
+                    onRemove: () => ref
+                        .read(watchlistItemsStateProvider.notifier)
+                        .remove(item.symbol),
                   ),
                 );
               },
             ),
+          );
+        },
+      ),
     );
   }
 }
@@ -265,6 +285,10 @@ class _MarketCard extends StatelessWidget {
             : AppColors.textSecondary;
     final movementLabel = movement == 0 ? item.changePercent24h : signedChangeLabel(item.changePercent24h);
     return AppCard(
+      semanticLabel:
+          '${item.pairLabel}, current price ${item.price}, 24 hour change $movementLabel percent, '
+          '24 hour volume ${formatCompactVolume(item.volume24h)}, '
+          'price alert ${item.alertEnabled ? 'on' : 'off'}',
       gradient: AppGradients.surfaceGlow,
       child: Column(
         children: [
@@ -320,13 +344,36 @@ class _MarketCard extends StatelessWidget {
                           size: 15,
                         ),
                         const SizedBox(width: 3),
-                        Text('$movementLabel% 24H', style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w800)),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              '$movementLabel% 24H',
+                              style: TextStyle(
+                                color: color,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ],
                 ),
               ),
-              ChangeTrend(change: item.changePercent24h, symbol: item.pairLabel, width: 125, height: 52),
+              // The sparkline is supporting detail; the signed number and arrow
+              // carry the meaning. Let it give up width at large text sizes
+              // rather than push the price column off the card.
+              Flexible(
+                child: ChangeTrend(
+                  change: item.changePercent24h,
+                  symbol: item.pairLabel,
+                  width: 125,
+                  height: 52,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -338,10 +385,10 @@ class _MarketCard extends StatelessWidget {
             ),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: LabelValue(
                     label: '24h volume',
-                    value: '—',
+                    value: formatCompactVolume(item.volume24h),
                     icon: Icons.bar_chart_rounded,
                   ),
                 ),
