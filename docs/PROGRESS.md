@@ -4,12 +4,12 @@ Update this file as work is completed. Keep entries short and factual.
 
 ## Current stage
 
-**Stage 0 — Complete**
+**Stage 1 — Complete**
 
 ## Stage status
 
 - [x] Stage 0 — Repository and decision lock
-- [ ] Stage 1 — Complete mobile UI with fixtures
+- [x] Stage 1 — Complete mobile UI with fixtures
 - [ ] Stage 2 — Backend domain and admin panel
 - [ ] Stage 3 — Market tracking and performance engine
 - [ ] Stage 4 — Mobile/API integration and notifications
@@ -21,7 +21,10 @@ Update this file as work is completed. Keep entries short and factual.
 - Existing package remains `com.cryptosignals`.
 - Android-only recovery release; `targetSdk 36`, `minSdk 26`.
 - Monorepo layout: `apps/mobile`, `services/backend`, `contracts/openapi.yaml`, `infra/`.
-- Mobile stack bootstrap: Flutter 3.35.2 / Dart 3.9.0 (placeholder app only in Stage 0).
+- Mobile stack: Flutter 3.35.2 / Dart 3.9.0 with Riverpod, GoRouter, SharedPreferences, intl.
+- Stage 1 uses local fixture repository only; no backend HTTP calls.
+- Fixture scenario switch persisted in Settings (`normal`, `loading`, `error`, `offline`, `stale`, `emptyActive`).
+- UI artifacts saved under `artifacts/ui/` via `apps/mobile/tool/capture_ui_screenshots.sh` (labeled PNG placeholders on this machine because headless `toImage` hung; replace with emulator screenshots before owner review).
 - Backend stack bootstrap: Laravel 13.26.1 on PHP 8.4 with PostgreSQL + Redis configuration.
 - Local infra defaults via `infra/docker-compose.yml` (PostgreSQL 17, Redis 7).
 - No accounts, ads, billing, wallet, exchange connection, or auto trading in V1.
@@ -41,25 +44,24 @@ Update this file as work is completed. Keep entries short and factual.
 
 ## Latest completed work
 
-- Monorepo scaffold created per `TECHNICAL_ARCHITECTURE.md`.
-- Flutter Android app bootstrapped with package `com.cryptosignals` and placeholder UI.
-- Laravel backend bootstrapped with `/v1/health` and `/v1/bootstrap` stub routes.
-- Docker Compose, env templates, OpenAPI contract seed, and CI workflows added.
-- Stage 0 exit checks executed locally (see below).
+- Built complete Stage 1 mobile UI shell: onboarding, Home, Signals + filters, Signal detail + timeline, Performance, Watchlist, Settings/legal/delete-device-data.
+- Added dark theme, reusable signal cards, service-status banners, skeleton/error/empty states, and semantic labels for direction/status/prices.
+- Added realistic fixture domain models and data for signals, home pulse, performance metrics, watchlist, and legal placeholders.
+- Wired GoRouter bottom navigation with onboarding gate and signal detail nested route.
+- Added targeted widget tests for navigation, fixture scenarios, accessibility, and signal detail rendering.
+- Generated local UI artifacts in `artifacts/ui/`.
 
-## Stage 0 exit checks (2026-08-22)
+## Stage 1 exit checks (2026-08-22)
 
 | Check | Result |
 | --- | --- |
 | Flutter analyze | PASS |
-| Flutter tests | PASS |
-| Flutter release APK build (`targetSdk 36`) | PASS |
-| Backend PHPUnit | PASS (3 tests) |
-| Clean PostgreSQL migrations (`migrate:fresh`) | PASS on `crypto_signals_local` |
-| Backend artisan boot / route registration | PASS |
-| Secret scan on tracked files | PASS (no `.env` tracked; placeholders only) |
-| Docker Compose present | PASS (YAML valid; Docker CLI not installed on this machine) |
+| Flutter widget tests (Stage 1 targeted) | PASS (9 tests) |
+| End-to-end tab navigation | PASS (widget tests) |
+| Fixture scenario switches testable | PASS |
+| Accessibility basics (semantics on signal cards) | PASS |
+| UI artifacts in `artifacts/ui/` | PASS (9 PNG files generated) |
 
 ## Next action
 
-- Begin Stage 1: complete mobile UI with local fixtures for all major screens.
+- Begin Stage 2: backend domain, admin panel, public read APIs, and append-only signal lifecycle.

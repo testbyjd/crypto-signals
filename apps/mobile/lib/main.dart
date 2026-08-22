@@ -1,58 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-void main() {
-  runApp(const CryptoSignalsApp());
-}
+import 'app/app.dart';
+import 'core/providers/app_providers.dart';
 
-class CryptoSignalsApp extends StatelessWidget {
-  const CryptoSignalsApp({super.key});
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final prefs = await SharedPreferences.getInstance();
 
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Crypto Signals - Impax24',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF2F6FED),
-          brightness: Brightness.dark,
-        ),
-        useMaterial3: true,
-      ),
-      home: const PlaceholderHomeScreen(),
-    );
-  }
-}
-
-class PlaceholderHomeScreen extends StatelessWidget {
-  const PlaceholderHomeScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Crypto Signals - Impax24'),
-      ),
-      body: const Padding(
-        padding: EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Stage 0 bootstrap',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
-            ),
-            SizedBox(height: 12),
-            Text(
-              'Transparent crypto trade setups and market alerts. '
-              'Informational only — no trade execution.',
-            ),
-            SizedBox(height: 24),
-            Text('Package: com.cryptosignals'),
-            Text('Target SDK: 36'),
-            Text('Min SDK: 26'),
-          ],
-        ),
-      ),
-    );
-  }
+  runApp(
+    ProviderScope(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+      ],
+      child: const CryptoSignalsApp(),
+    ),
+  );
 }

@@ -1,0 +1,568 @@
+import '../models/enums.dart';
+import '../models/models.dart';
+
+/// Fixed UTC reference time for deterministic fixtures and tests.
+final DateTime fixtureReferenceTime = DateTime.utc(2026, 8, 22, 8, 5);
+
+Instrument _btcInstrument({MarketType type = MarketType.futures}) => Instrument(
+      symbol: 'BTCUSDT',
+      exchange: 'Binance',
+      marketType: type,
+      baseAsset: 'BTC',
+      quoteAsset: 'USDT',
+    );
+
+Instrument _ethInstrument({MarketType type = MarketType.spot}) => Instrument(
+      symbol: 'ETHUSDT',
+      exchange: 'Binance',
+      marketType: type,
+      baseAsset: 'ETH',
+      quoteAsset: 'USDT',
+    );
+
+Instrument _solInstrument() => const Instrument(
+      symbol: 'SOLUSDT',
+      exchange: 'Binance',
+      marketType: MarketType.futures,
+      baseAsset: 'SOL',
+      quoteAsset: 'USDT',
+    );
+
+final List<SignalSummary> fixtureSignalSummaries = [
+  SignalSummary(
+    id: '01J8BTC001',
+    slug: 'btc-usdt-long-01j8btc001',
+    instrument: _btcInstrument(),
+    direction: SignalDirection.long,
+    status: SignalStatus.entryTriggered,
+    entryMin: '61200.00',
+    entryMax: '61800.00',
+    stopLoss: '59800.00',
+    nearestTarget: '63200.00',
+    riskLevel: RiskLevel.high,
+    timeframe: '4H',
+    publishedAt: DateTime.utc(2026, 8, 22, 4, 0),
+    expiresAt: DateTime.utc(2026, 8, 24, 4, 0),
+    progressPercent: 0.42,
+  ),
+  SignalSummary(
+    id: '01J8ETH002',
+    slug: 'eth-usdt-short-01j8eth002',
+    instrument: _ethInstrument(),
+    direction: SignalDirection.short,
+    status: SignalStatus.published,
+    entryMin: '3420.00',
+    entryMax: '3460.00',
+    stopLoss: '3525.00',
+    nearestTarget: '3280.00',
+    riskLevel: RiskLevel.medium,
+    timeframe: '1H',
+    publishedAt: DateTime.utc(2026, 8, 22, 6, 30),
+    expiresAt: DateTime.utc(2026, 8, 23, 6, 30),
+    progressPercent: 0.15,
+  ),
+  SignalSummary(
+    id: '01J8SOL003',
+    slug: 'sol-usdt-long-01j8sol003',
+    instrument: _solInstrument(),
+    direction: SignalDirection.long,
+    status: SignalStatus.published,
+    entryMin: '178.50',
+    entryMax: '181.20',
+    stopLoss: '172.00',
+    nearestTarget: '188.00',
+    riskLevel: RiskLevel.low,
+    timeframe: '4H',
+    publishedAt: DateTime.utc(2026, 8, 21, 20, 0),
+    expiresAt: DateTime.utc(2026, 8, 23, 20, 0),
+    progressPercent: 0.08,
+  ),
+  SignalSummary(
+    id: '01J8BTC004',
+    slug: 'btc-usdt-long-01j8btc004-closed',
+    instrument: _btcInstrument(type: MarketType.spot),
+    direction: SignalDirection.long,
+    status: SignalStatus.targetHit,
+    entryMin: '60500.00',
+    entryMax: '60800.00',
+    stopLoss: '59200.00',
+    nearestTarget: '62500.00',
+    riskLevel: RiskLevel.medium,
+    timeframe: '4H',
+    publishedAt: DateTime.utc(2026, 8, 18, 12, 0),
+    expiresAt: DateTime.utc(2026, 8, 20, 12, 0),
+    progressPercent: 1.0,
+  ),
+  SignalSummary(
+    id: '01J8ETH005',
+    slug: 'eth-usdt-long-01j8eth005-closed',
+    instrument: _ethInstrument(type: MarketType.futures),
+    direction: SignalDirection.long,
+    status: SignalStatus.stopHit,
+    entryMin: '3180.00',
+    entryMax: '3220.00',
+    stopLoss: '3100.00',
+    nearestTarget: '3350.00',
+    riskLevel: RiskLevel.high,
+    timeframe: '1H',
+    publishedAt: DateTime.utc(2026, 8, 17, 8, 0),
+    expiresAt: DateTime.utc(2026, 8, 19, 8, 0),
+    progressPercent: 0.0,
+  ),
+  SignalSummary(
+    id: '01J8SOL006',
+    slug: 'sol-usdt-short-01j8sol006-closed',
+    instrument: _solInstrument(),
+    direction: SignalDirection.short,
+    status: SignalStatus.expired,
+    entryMin: '195.00',
+    entryMax: '198.00',
+    stopLoss: '204.00',
+    nearestTarget: '182.00',
+    riskLevel: RiskLevel.medium,
+    timeframe: '4H',
+    publishedAt: DateTime.utc(2026, 8, 10, 16, 0),
+    expiresAt: DateTime.utc(2026, 8, 12, 16, 0),
+    progressPercent: 0.0,
+  ),
+];
+
+final Map<String, SignalDetail> fixtureSignalDetails = {
+  'btc-usdt-long-01j8btc001': SignalDetail(
+    summary: fixtureSignalSummaries[0],
+    targets: const [
+      SignalTarget(sequence: 1, price: '63200.00'),
+      SignalTarget(sequence: 2, price: '64800.00'),
+    ],
+    rationale:
+        'Breakout retest with rising volume on the 4H chart. Invalid below the stated stop. '
+        'Targets sized for partial profit-taking; move stop to breakeven only after TP1 confirmation.',
+    events: [
+      SignalEvent(
+        id: 'evt-001',
+        type: SignalEventType.published,
+        occurredAt: DateTime.utc(2026, 8, 22, 4, 0),
+        source: 'admin',
+        marketPrice: '60950.00',
+      ),
+      SignalEvent(
+        id: 'evt-002',
+        type: SignalEventType.entryTriggered,
+        occurredAt: DateTime.utc(2026, 8, 22, 7, 15),
+        source: 'engine',
+        marketPrice: '61520.00',
+      ),
+    ],
+    revisions: const [],
+    currentPrice: '62180.00',
+    priceUpdatedAt: DateTime.utc(2026, 8, 22, 8, 4),
+    methodologyVersion: '1.0',
+    originalEntryMin: '61200.00',
+    originalEntryMax: '61800.00',
+    originalStopLoss: '59800.00',
+  ),
+  'eth-usdt-short-01j8eth002': SignalDetail(
+    summary: fixtureSignalSummaries[1],
+    targets: const [
+      SignalTarget(sequence: 1, price: '3280.00'),
+      SignalTarget(sequence: 2, price: '3180.00'),
+    ],
+    rationale:
+        'Lower-high rejection near prior supply. Short only while price remains below the entry zone high.',
+    events: [
+      SignalEvent(
+        id: 'evt-010',
+        type: SignalEventType.published,
+        occurredAt: DateTime.utc(2026, 8, 22, 6, 30),
+        source: 'admin',
+        marketPrice: '3398.00',
+      ),
+    ],
+    revisions: const [],
+    currentPrice: '3405.50',
+    priceUpdatedAt: DateTime.utc(2026, 8, 22, 8, 3),
+    methodologyVersion: '1.0',
+    originalEntryMin: '3420.00',
+    originalEntryMax: '3460.00',
+    originalStopLoss: '3525.00',
+  ),
+  'sol-usdt-long-01j8sol003': SignalDetail(
+    summary: fixtureSignalSummaries[2],
+    targets: const [
+      SignalTarget(sequence: 1, price: '188.00'),
+      SignalTarget(sequence: 2, price: '196.50'),
+    ],
+    rationale: 'Range support bounce with improving momentum on lower timeframes.',
+    events: [
+      SignalEvent(
+        id: 'evt-020',
+        type: SignalEventType.published,
+        occurredAt: DateTime.utc(2026, 8, 21, 20, 0),
+        source: 'admin',
+        marketPrice: '176.20',
+      ),
+    ],
+    revisions: const [],
+    currentPrice: '179.80',
+    priceUpdatedAt: DateTime.utc(2026, 8, 22, 8, 2),
+    methodologyVersion: '1.0',
+    originalEntryMin: '178.50',
+    originalEntryMax: '181.20',
+    originalStopLoss: '172.00',
+  ),
+  'btc-usdt-long-01j8btc004-closed': SignalDetail(
+    summary: fixtureSignalSummaries[3],
+    targets: [
+      SignalTarget(
+        sequence: 1,
+        price: '62500.00',
+        hitAt: DateTime.utc(2026, 8, 19, 14, 30),
+      ),
+    ],
+    rationale: 'Spot accumulation setup with defined invalidation.',
+    events: [
+      SignalEvent(
+        id: 'evt-030',
+        type: SignalEventType.published,
+        occurredAt: DateTime.utc(2026, 8, 18, 12, 0),
+        source: 'admin',
+        marketPrice: '60100.00',
+      ),
+      SignalEvent(
+        id: 'evt-031',
+        type: SignalEventType.entryTriggered,
+        occurredAt: DateTime.utc(2026, 8, 18, 18, 45),
+        source: 'engine',
+        marketPrice: '60650.00',
+      ),
+      SignalEvent(
+        id: 'evt-032',
+        type: SignalEventType.targetHit,
+        occurredAt: DateTime.utc(2026, 8, 19, 14, 30),
+        source: 'engine',
+        marketPrice: '62510.00',
+      ),
+    ],
+    revisions: const [],
+    currentPrice: '62800.00',
+    priceUpdatedAt: DateTime.utc(2026, 8, 22, 8, 0),
+    methodologyVersion: '1.0',
+    originalEntryMin: '60500.00',
+    originalEntryMax: '60800.00',
+    originalStopLoss: '59200.00',
+  ),
+  'eth-usdt-long-01j8eth005-closed': SignalDetail(
+    summary: fixtureSignalSummaries[4],
+    targets: const [
+      SignalTarget(sequence: 1, price: '3350.00'),
+    ],
+    rationale: 'Momentum continuation attempt after consolidation.',
+    events: [
+      SignalEvent(
+        id: 'evt-040',
+        type: SignalEventType.published,
+        occurredAt: DateTime.utc(2026, 8, 17, 8, 0),
+        source: 'admin',
+        marketPrice: '3150.00',
+      ),
+      SignalEvent(
+        id: 'evt-041',
+        type: SignalEventType.entryTriggered,
+        occurredAt: DateTime.utc(2026, 8, 17, 11, 20),
+        source: 'engine',
+        marketPrice: '3205.00',
+      ),
+      SignalEvent(
+        id: 'evt-042',
+        type: SignalEventType.stopHit,
+        occurredAt: DateTime.utc(2026, 8, 17, 22, 10),
+        source: 'engine',
+        marketPrice: '3095.00',
+      ),
+    ],
+    revisions: [
+      SignalRevision(
+        revisionNumber: 1,
+        changedFields: const {'stop_loss': '3100.00'},
+        reason: 'Widened stop after exchange wick; original stop 3080.00 preserved in audit.',
+        publishedAt: DateTime.utc(2026, 8, 17, 9, 0),
+      ),
+    ],
+    currentPrice: '3405.50',
+    priceUpdatedAt: DateTime.utc(2026, 8, 22, 8, 0),
+    methodologyVersion: '1.0',
+    originalEntryMin: '3180.00',
+    originalEntryMax: '3220.00',
+    originalStopLoss: '3080.00',
+  ),
+  'sol-usdt-short-01j8sol006-closed': SignalDetail(
+    summary: fixtureSignalSummaries[5],
+    targets: const [
+      SignalTarget(sequence: 1, price: '182.00'),
+    ],
+    rationale: 'Failed breakdown short; expired without entry trigger.',
+    events: [
+      SignalEvent(
+        id: 'evt-050',
+        type: SignalEventType.published,
+        occurredAt: DateTime.utc(2026, 8, 10, 16, 0),
+        source: 'admin',
+        marketPrice: '192.50',
+      ),
+      SignalEvent(
+        id: 'evt-051',
+        type: SignalEventType.expired,
+        occurredAt: DateTime.utc(2026, 8, 12, 16, 0),
+        source: 'engine',
+        marketPrice: '190.10',
+      ),
+    ],
+    revisions: const [],
+    currentPrice: '179.80',
+    priceUpdatedAt: DateTime.utc(2026, 8, 22, 8, 0),
+    methodologyVersion: '1.0',
+    originalEntryMin: '195.00',
+    originalEntryMax: '198.00',
+    originalStopLoss: '204.00',
+  ),
+};
+
+final List<Ticker> fixtureTickers = [
+  Ticker(
+    symbol: 'BTCUSDT',
+    price: '62180.00',
+    changePercent24h: '+1.82',
+    updatedAt: DateTime.utc(2026, 8, 22, 8, 4),
+  ),
+  Ticker(
+    symbol: 'ETHUSDT',
+    price: '3405.50',
+    changePercent24h: '-0.44',
+    updatedAt: DateTime.utc(2026, 8, 22, 8, 3),
+  ),
+];
+
+final DailyBrief fixtureDailyBrief = DailyBrief(
+  title: 'Selective long bias while BTC holds structure',
+  summary:
+      'Bitcoin is holding above the weekend range with ETH lagging. '
+      'Favor defined-risk setups with clear invalidation; avoid oversized leverage in headline-driven sessions.',
+  marketState: MarketState.bullish,
+  publishedAt: DateTime.utc(2026, 8, 22, 7, 0),
+);
+
+final List<ClosedSignalOutcome> fixtureRecentOutcomes = [
+  ClosedSignalOutcome(
+    slug: 'btc-usdt-long-01j8btc004-closed',
+    pairLabel: 'BTC/USDT',
+    direction: SignalDirection.long,
+    outcome: SignalOutcome.win,
+    closedAt: DateTime.utc(2026, 8, 19, 14, 30),
+    normalizedReturn: '+2.8%',
+  ),
+  ClosedSignalOutcome(
+    slug: 'eth-usdt-long-01j8eth005-closed',
+    pairLabel: 'ETH/USDT',
+    direction: SignalDirection.long,
+    outcome: SignalOutcome.loss,
+    closedAt: DateTime.utc(2026, 8, 17, 22, 10),
+    normalizedReturn: '-3.1%',
+  ),
+  ClosedSignalOutcome(
+    slug: 'sol-usdt-short-01j8sol006-closed',
+    pairLabel: 'SOL/USDT',
+    direction: SignalDirection.short,
+    outcome: SignalOutcome.notTriggered,
+    closedAt: DateTime.utc(2026, 8, 12, 16, 0),
+    normalizedReturn: '0.0%',
+  ),
+];
+
+final List<WatchlistItem> fixtureWatchlist = [
+  WatchlistItem(
+    symbol: 'BTCUSDT',
+    pairLabel: 'BTC/USDT',
+    price: '62180.00',
+    changePercent24h: '+1.82',
+    updatedAt: DateTime.utc(2026, 8, 22, 8, 4),
+    alertPrice: '64000.00',
+    alertEnabled: true,
+  ),
+  WatchlistItem(
+    symbol: 'ETHUSDT',
+    pairLabel: 'ETH/USDT',
+    price: '3405.50',
+    changePercent24h: '-0.44',
+    updatedAt: DateTime.utc(2026, 8, 22, 8, 3),
+  ),
+  WatchlistItem(
+    symbol: 'SOLUSDT',
+    pairLabel: 'SOL/USDT',
+    price: '179.80',
+    changePercent24h: '+3.15',
+    updatedAt: DateTime.utc(2026, 8, 22, 8, 2),
+    alertPrice: '185.00',
+    alertEnabled: false,
+  ),
+  WatchlistItem(
+    symbol: 'LINKUSDT',
+    pairLabel: 'LINK/USDT',
+    price: '14.82',
+    changePercent24h: '+0.67',
+    updatedAt: DateTime.utc(2026, 8, 22, 8, 1),
+  ),
+];
+
+const LegalContent fixtureLegalContent = LegalContent(
+  privacyPolicyUrl: 'https://example.com/privacy',
+  riskDisclosureUrl: 'https://example.com/risk-disclosure',
+  methodologyUrl: 'https://example.com/methodology',
+  supportEmailPlaceholder: 'support@example.com',
+);
+
+PerformanceMetrics buildFixturePerformance({String range = '30d'}) {
+  return PerformanceMetrics(
+    rangeLabel: range,
+    triggeredCount: 50,
+    totalPublished: 68,
+    wins: 31,
+    losses: 17,
+    tp1HitRate: 0.62,
+    tp1HitCount: 31,
+    tp1Eligible: 50,
+    averageReturn: 1.4,
+    maxLosingStreak: 4,
+    ambiguousCount: 2,
+    outcomeDistribution: const {
+      SignalOutcome.win: 31,
+      SignalOutcome.loss: 17,
+      SignalOutcome.notTriggered: 12,
+      SignalOutcome.expired: 4,
+      SignalOutcome.cancelled: 3,
+      SignalOutcome.ambiguous: 2,
+    },
+    targetHitRates: const {
+      'TP1': 0.62,
+      'TP2': 0.28,
+      'TP3': 0.11,
+    },
+    recentClosed: fixtureRecentOutcomes,
+    methodologyVersion: '1.0',
+    exclusionsNote:
+        'Cancelled-before-entry and not-triggered setups are excluded from win-rate denominators.',
+  );
+}
+
+HomeData buildFixtureHome({FixtureScenario scenario = FixtureScenario.normal}) {
+  final active = fixtureSignalSummaries.where((s) => s.status.isActive).toList();
+
+  return HomeData(
+    serviceHealth: switch (scenario) {
+      FixtureScenario.offline => ServiceHealth.offline,
+      FixtureScenario.stale => ServiceHealth.delayed,
+      _ => ServiceHealth.healthy,
+    },
+    serviceMessage: switch (scenario) {
+      FixtureScenario.offline => 'Showing cached data. Connect to refresh market prices.',
+      FixtureScenario.stale =>
+        'Market data is older than expected. Prices may not reflect the latest tick.',
+      _ => 'Market data is current.',
+    },
+    marketState: fixtureDailyBrief.marketState,
+    marketUpdatedAt: scenario == FixtureScenario.stale
+        ? DateTime.utc(2026, 8, 22, 7, 30)
+        : DateTime.utc(2026, 8, 22, 8, 4),
+    tickers: fixtureTickers,
+    activeSignals: scenario == FixtureScenario.emptyActive ? [] : active,
+    dailyBrief: fixtureDailyBrief,
+    recentOutcomes: fixtureRecentOutcomes,
+    watchlistMovers: fixtureWatchlist.take(3).map((w) {
+      return Ticker(
+        symbol: w.symbol,
+        price: w.price,
+        changePercent24h: w.changePercent24h,
+        updatedAt: w.updatedAt,
+      );
+    }).toList(),
+  );
+}
+
+List<SignalSummary> filterSignals({
+  FeedFilterStatus status = FeedFilterStatus.active,
+  MarketType? marketType,
+  SignalDirection? direction,
+  RiskLevel? risk,
+  String search = '',
+}) {
+  Iterable<SignalSummary> results = fixtureSignalSummaries;
+
+  results = switch (status) {
+    FeedFilterStatus.active => results.where((s) => s.status.isActive),
+    FeedFilterStatus.closed => results.where((s) => s.status.isClosed),
+    FeedFilterStatus.all => results,
+  };
+
+  if (marketType != null) {
+    results = results.where((s) => s.instrument.marketType == marketType);
+  }
+  if (direction != null) {
+    results = results.where((s) => s.direction == direction);
+  }
+  if (risk != null) {
+    results = results.where((s) => s.riskLevel == risk);
+  }
+  if (search.isNotEmpty) {
+    final query = search.toLowerCase();
+    results = results.where(
+      (s) =>
+          s.instrument.symbol.toLowerCase().contains(query) ||
+          s.instrument.pairLabel.toLowerCase().contains(query),
+    );
+  }
+
+  final list = results.toList();
+  if (status == FeedFilterStatus.closed) {
+    list.sort((a, b) => b.publishedAt.compareTo(a.publishedAt));
+  } else {
+    list.sort((a, b) => b.publishedAt.compareTo(a.publishedAt));
+  }
+  return list;
+}
+
+const List<Instrument> fixtureSearchableInstruments = [
+  Instrument(
+    symbol: 'BTCUSDT',
+    exchange: 'Binance',
+    marketType: MarketType.spot,
+    baseAsset: 'BTC',
+    quoteAsset: 'USDT',
+  ),
+  Instrument(
+    symbol: 'ETHUSDT',
+    exchange: 'Binance',
+    marketType: MarketType.spot,
+    baseAsset: 'ETH',
+    quoteAsset: 'USDT',
+  ),
+  Instrument(
+    symbol: 'SOLUSDT',
+    exchange: 'Binance',
+    marketType: MarketType.futures,
+    baseAsset: 'SOL',
+    quoteAsset: 'USDT',
+  ),
+  Instrument(
+    symbol: 'LINKUSDT',
+    exchange: 'Binance',
+    marketType: MarketType.spot,
+    baseAsset: 'LINK',
+    quoteAsset: 'USDT',
+  ),
+  Instrument(
+    symbol: 'AVAXUSDT',
+    exchange: 'Binance',
+    marketType: MarketType.futures,
+    baseAsset: 'AVAX',
+    quoteAsset: 'USDT',
+  ),
+];
