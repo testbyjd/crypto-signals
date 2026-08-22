@@ -36,3 +36,6 @@ artifacts/
 # IDE
 .idea/
 *.iml
+
+# Brand source artwork is tracked; generated app assets are not
+brand/generated/
