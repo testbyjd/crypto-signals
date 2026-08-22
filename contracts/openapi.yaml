@@ -1,0 +1,60 @@
+openapi: 3.1.0
+info:
+  title: Crypto Signals API
+  version: 1.0.0
+  description: >-
+    Public contract for the Crypto Signals recovery release.
+    All routes are served under /v1.
+servers:
+  - url: http://localhost:8000/v1
+    description: Local development
+paths:
+  /health:
+    get:
+      summary: Service health
+      operationId: getHealth
+      tags: [System]
+      responses:
+        '200':
+          description: Service is reachable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /bootstrap:
+    get:
+      summary: App bootstrap configuration
+      operationId: getBootstrap
+      tags: [Public]
+      responses:
+        '200':
+          description: Bootstrap payload placeholder
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BootstrapResponse'
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status, serverTime]
+      properties:
+        status:
+          type: string
+          example: ok
+        serverTime:
+          type: string
+          format: date-time
+    BootstrapResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: true
+        meta:
+          type: object
+          properties:
+            serverTime:
+              type: string
+              format: date-time

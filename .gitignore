@@ -15,11 +15,19 @@ key.properties
 build/
 .flutter-plugins
 .flutter-plugins-dependencies
+apps/mobile/android/local.properties
+apps/mobile/.flutter-plugins-dependencies
 
 # PHP / Laravel
 vendor/
 node_modules/
 storage/*.key
+services/backend/.phpunit.result.cache
+services/backend/database/database.sqlite
 
 # Local artifacts
 artifacts/
+
+# IDE
+.idea/
+*.iml
