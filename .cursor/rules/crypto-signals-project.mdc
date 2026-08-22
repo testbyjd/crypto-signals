@@ -1,0 +1,22 @@
+---
+description: Impax24 Crypto Signals recovery project rules
+globs:
+  - "**/*"
+alwaysApply: true
+---
+
+Read `START_HERE.md` and `AGENTS.md` before making project decisions.
+
+Non-negotiables:
+
+- Android package is `com.cryptosignals`.
+- Recovery release is Android-only and targets API 36.
+- No accounts, ads, billing, wallet, exchange connection, trade execution, auto trading, UGC, or iOS.
+- Published signal values/events are append-only; no hidden deletion or silent price edits.
+- Backend is authoritative for signal lifecycle and performance.
+- All timestamps are UTC internally and all authoritative numeric price calculations use decimal-safe types.
+- Mobile never calls third-party market APIs directly.
+- Do not add an SDK without documenting its permissions and data behavior.
+- Run targeted automated checks and continue; do not request manual review after each milestone.
+- Ask the owner only for genuine blockers in `OWNER_INPUTS_REQUIRED.md`.
+- Keep `PROGRESS.md` current.

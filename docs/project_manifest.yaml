@@ -1,0 +1,63 @@
+project:
+  name: "Crypto Signals - Impax24"
+  codename: "impax24-crypto-signals-relaunch"
+  version: "docs-1.0"
+  prepared_date: "2026-08-22"
+
+android:
+  application_id: "com.cryptosignals"
+  target_sdk: 36
+  min_sdk: 26
+  distribution: "existing Google Play listing"
+  release_platforms:
+    - android
+
+product:
+  core_promise: "Transparent timestamped crypto trade setups, alerts, and complete outcome history"
+  target_audience: "18+"
+  category: "Finance"
+  release_price: "free"
+  accounts: false
+  ads: false
+  billing: false
+  exchange_connection: false
+  wallet: false
+  trade_execution: false
+  auto_trading: false
+  user_generated_content: false
+  ios: false
+
+stack:
+  mobile: "Flutter"
+  state_management: "Riverpod"
+  routing: "GoRouter"
+  networking: "Dio"
+  local_database: "Drift"
+  push: "Firebase Cloud Messaging"
+  backend: "Laravel modular monolith"
+  admin: "Filament"
+  database: "PostgreSQL"
+  queue_cache: "Redis"
+  contract: "OpenAPI"
+
+review_policy:
+  manual_milestone_reviews: false
+  automated_stage_validation: true
+  human_checkpoints:
+    - "owner-only signing/legal/account blockers"
+    - "final release candidate"
+  final_policy_refresh: true
+
+play_console:
+  current_status: "Removed by Google"
+  removal_reason: "Invalid privacy policy"
+  package_preserved: true
+  target_financial_feature_declaration: "Financial advice"
+  organization_account_resolution_required: true
+
+sources_of_truth:
+  - "START_HERE.md"
+  - "AGENTS.md"
+  - "PROJECT_MASTER_SPEC.md"
+  - "PLAY_RECOVERY_AND_COMPLIANCE.md"
+  - "EXECUTION_PLAN.md"

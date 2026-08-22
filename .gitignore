@@ -1,0 +1,25 @@
+.DS_Store
+*.log
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+key.properties
+
+# Dart / Flutter
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# PHP / Laravel
+vendor/
+node_modules/
+storage/*.key
+
+# Local artifacts
+artifacts/
