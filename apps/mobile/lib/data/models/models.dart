@@ -128,6 +128,150 @@ class SignalDetail {
   final String originalStopLoss;
 }
 
+class OhlcvCandle {
+  const OhlcvCandle({
+    required this.timestamp,
+    required this.open,
+    required this.high,
+    required this.low,
+    required this.close,
+    required this.volume,
+  });
+
+  final DateTime timestamp;
+  final String open;
+  final String high;
+  final String low;
+  final String close;
+  final String volume;
+}
+
+class CandleGap {
+  const CandleGap({
+    required this.from,
+    required this.to,
+    required this.missingCandleCount,
+  });
+
+  final DateTime from;
+  final DateTime to;
+  final int missingCandleCount;
+}
+
+class SignalCandleSeries {
+  const SignalCandleSeries({
+    required this.candles,
+    required this.interval,
+    required this.lastPrice,
+    required this.lastPriceAt,
+    required this.available,
+    required this.complete,
+    required this.expectedCandleCount,
+    required this.missingCandleCount,
+    required this.gaps,
+    required this.provider,
+    required this.developmentProvider,
+    required this.freshness,
+    required this.source,
+    required this.fetchedAt,
+    required this.cachedAt,
+    required this.message,
+  });
+
+  final List<OhlcvCandle> candles;
+  final String? interval;
+  final String? lastPrice;
+  final DateTime? lastPriceAt;
+  final bool available;
+  final bool complete;
+  final int expectedCandleCount;
+  final int missingCandleCount;
+  final List<CandleGap> gaps;
+  final String provider;
+  final bool developmentProvider;
+  final CandleFreshness freshness;
+  final String source;
+  final DateTime? fetchedAt;
+  final DateTime? cachedAt;
+  final String? message;
+
+  bool get canRenderCandles {
+    if (!available ||
+        !complete ||
+        candles.length < 2 ||
+        candles.length != expectedCandleCount ||
+        missingCandleCount != 0 ||
+        gaps.isNotEmpty) {
+      return false;
+    }
+    final seconds = switch (interval) {
+      '15m' => 900,
+      '30m' => 1800,
+      '1h' => 3600,
+      '4h' => 14400,
+      '1d' => 86400,
+      '1w' => 604800,
+      _ => null,
+    };
+    if (seconds == null) return false;
+
+    for (var index = 0; index < candles.length; index++) {
+      final candle = candles[index];
+      final open = double.tryParse(candle.open);
+      final high = double.tryParse(candle.high);
+      final low = double.tryParse(candle.low);
+      final close = double.tryParse(candle.close);
+      final volume = double.tryParse(candle.volume);
+      if (open == null ||
+          high == null ||
+          low == null ||
+          close == null ||
+          volume == null ||
+          !open.isFinite ||
+          !high.isFinite ||
+          !low.isFinite ||
+          !close.isFinite ||
+          !volume.isFinite ||
+          high < open ||
+          high < close ||
+          low > open ||
+          low > close ||
+          volume < 0) {
+        return false;
+      }
+      if (index > 0 &&
+          candle.timestamp.difference(candles[index - 1].timestamp).inSeconds !=
+              seconds) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  SignalCandleSeries asDeviceCache() {
+    return SignalCandleSeries(
+      candles: candles,
+      interval: interval,
+      lastPrice: lastPrice,
+      lastPriceAt: lastPriceAt,
+      available: available,
+      complete: complete,
+      expectedCandleCount: expectedCandleCount,
+      missingCandleCount: missingCandleCount,
+      gaps: gaps,
+      provider: provider,
+      developmentProvider: developmentProvider,
+      freshness: CandleFreshness.stale,
+      source: 'device_cache',
+      fetchedAt: fetchedAt,
+      cachedAt: cachedAt,
+      message: complete
+          ? 'Network unavailable. Showing the last complete cached candle range.'
+          : 'Network unavailable. The cached candle range is incomplete and will not be charted.',
+    );
+  }
+}
+
 class Ticker {
   const Ticker({
     required this.symbol,

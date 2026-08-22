@@ -23,7 +23,7 @@ class MarketDataIngestionTest extends TestCase
         $this->assertGreaterThan(0, $result['instruments']);
         $this->assertSame(
             $result['instruments'],
-            MarketSnapshot::query()->where('provider', 'mock')->count(),
+            MarketSnapshot::query()->where('provider', 'development-deterministic')->count(),
         );
         $this->assertDatabaseMissing('market_snapshots', ['volume_24h' => null]);
 

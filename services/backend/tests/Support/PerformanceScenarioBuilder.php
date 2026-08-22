@@ -40,7 +40,7 @@ class PerformanceScenarioBuilder
             'code' => 'TEST'.self::$sequence,
             'name' => 'Test Exchange',
             'enabled' => true,
-            'market_data_provider' => 'mock',
+            'market_data_provider' => 'development-deterministic',
         ]);
         $this->instrument = Instrument::query()->create([
             'exchange_id' => $this->exchange->id,
@@ -119,7 +119,7 @@ class PerformanceScenarioBuilder
             'low' => $low,
             'close' => $close,
             'volume' => '1000',
-            'provider' => 'mock',
+            'provider' => 'development-deterministic',
         ]);
 
         return $this;

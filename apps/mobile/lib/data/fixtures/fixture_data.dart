@@ -327,6 +327,118 @@ final Map<String, SignalDetail> fixtureSignalDetails = {
   ),
 };
 
+SignalCandleSeries buildFixtureSignalCandles(
+  String slug, {
+  FixtureScenario scenario = FixtureScenario.normal,
+}) {
+  final detail = fixtureSignalDetails[slug];
+  if (detail == null) {
+    return const SignalCandleSeries(
+      candles: [],
+      interval: null,
+      lastPrice: null,
+      lastPriceAt: null,
+      available: false,
+      complete: false,
+      expectedCandleCount: 0,
+      missingCandleCount: 0,
+      gaps: [],
+      provider: 'mobile-fixture-development',
+      developmentProvider: true,
+      freshness: CandleFreshness.unavailable,
+      source: 'none',
+      fetchedAt: null,
+      cachedAt: null,
+      message: 'No fixture candle range exists for this signal.',
+    );
+  }
+
+  final interval = switch (detail.summary.timeframe.toUpperCase()) {
+    '15M' => const Duration(minutes: 15),
+    '30M' => const Duration(minutes: 30),
+    '4H' => const Duration(hours: 4),
+    '1D' => const Duration(days: 1),
+    '1W' => const Duration(days: 7),
+    _ => const Duration(hours: 1),
+  };
+  final intervalLabel = switch (detail.summary.timeframe.toUpperCase()) {
+    '15M' => '15m',
+    '30M' => '30m',
+    '4H' => '4h',
+    '1D' => '1d',
+    '1W' => '1w',
+    _ => '1h',
+  };
+  final latestEvent = detail.events.isEmpty
+      ? detail.summary.publishedAt
+      : detail.events
+          .map((event) => event.occurredAt)
+          .reduce((a, b) => a.isAfter(b) ? a : b);
+  final end = detail.summary.status.isClosed ? latestEvent : fixtureReferenceTime;
+  final start = detail.summary.publishedAt.subtract(interval * 12);
+  final entryMin = double.tryParse(detail.summary.entryMin) ?? 100;
+  final entryMax = double.tryParse(detail.summary.entryMax) ?? entryMin;
+  final base = (entryMin + entryMax) / 2;
+  final symbolSeed = detail.summary.instrument.symbol.codeUnits.fold<int>(
+    0,
+    (value, unit) => value + unit,
+  );
+  final candles = <OhlcvCandle>[];
+  var timestamp = start;
+  var index = 0;
+  while (!timestamp.isAfter(end)) {
+    final openShift = (((index * 17 + symbolSeed) % 31) - 15) / 1000;
+    final closeShift = (((index * 11 + symbolSeed) % 13) - 6) / 1400;
+    final open = base * (1 + openShift);
+    final close = open * (1 + closeShift);
+    final high = (open > close ? open : close) *
+        (1 + (3 + ((index + symbolSeed) % 5)) / 1000);
+    final low = (open < close ? open : close) *
+        (1 - (3 + ((index * 3 + symbolSeed) % 5)) / 1000);
+    final volume = 1200 + ((index * 379 + symbolSeed) % 8200);
+    candles.add(
+      OhlcvCandle(
+        timestamp: timestamp,
+        open: open.toStringAsFixed(2),
+        high: high.toStringAsFixed(2),
+        low: low.toStringAsFixed(2),
+        close: close.toStringAsFixed(2),
+        volume: volume.toStringAsFixed(2),
+      ),
+    );
+    timestamp = timestamp.add(interval);
+    index++;
+  }
+
+  final stale = scenario == FixtureScenario.stale ||
+      scenario == FixtureScenario.offline;
+  final fetchedAt = stale
+      ? fixtureReferenceTime.subtract(const Duration(minutes: 45))
+      : fixtureReferenceTime;
+  final last = candles.isEmpty ? null : candles.last;
+
+  return SignalCandleSeries(
+    candles: candles,
+    interval: intervalLabel,
+    lastPrice: last?.close,
+    lastPriceAt: last?.timestamp,
+    available: candles.isNotEmpty,
+    complete: candles.isNotEmpty,
+    expectedCandleCount: candles.length,
+    missingCandleCount: 0,
+    gaps: const [],
+    provider: 'mobile-fixture-development',
+    developmentProvider: true,
+    freshness: stale ? CandleFreshness.stale : CandleFreshness.fresh,
+    source: scenario == FixtureScenario.offline ? 'device_cache' : 'fixture',
+    fetchedAt: fetchedAt,
+    cachedAt: fetchedAt,
+    message: stale
+        ? 'Deterministic development fixture; the candle range is stale.'
+        : 'Deterministic development fixture; this is not production market data.',
+  );
+}
+
 final List<Ticker> fixtureTickers = [
   Ticker(
     symbol: 'BTCUSDT',

@@ -131,6 +131,26 @@ class ApiSignalsRepository implements SignalsRepository {
   }
 
   @override
+  Future<SignalCandleSeries> fetchSignalCandles(
+    String slug, {
+    FixtureScenario scenario = FixtureScenario.normal,
+  }) async {
+    final cacheKey = 'signal-candles:$slug';
+    try {
+      final envelope = await _apiClient.getJson('/signals/$slug/candles');
+      await _database.writeEntry(cacheKey, envelope);
+      return mapSignalCandleSeries(envelope);
+    } catch (error) {
+      if (!isNetworkFailure(error)) rethrow;
+      final cached = await _database.readEntry(cacheKey);
+      if (cached == null) {
+        throw ApiException('Candle data is unavailable while offline.', cause: error);
+      }
+      return mapSignalCandleSeries(cached).asDeviceCache();
+    }
+  }
+
+  @override
   Future<PerformanceMetrics> fetchPerformance({
     String range = '30d',
     FixtureScenario scenario = FixtureScenario.normal,

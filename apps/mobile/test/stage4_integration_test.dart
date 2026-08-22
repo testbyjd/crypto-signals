@@ -125,6 +125,99 @@ void main() {
 
       expect(ticker.volume24h, '1234567.89000000');
     });
+
+    test('maps complete OHLCV and freshness metadata without filling gaps', () {
+      final series = mapSignalCandleSeries({
+        'data': {
+          'interval': '4h',
+          'lastPrice': '61550.00',
+          'lastPriceAt': '2026-08-22T08:00:00Z',
+          'candles': [
+            {
+              'timestamp': '2026-08-22T04:00:00Z',
+              'open': '61000.00',
+              'high': '61600.00',
+              'low': '60800.00',
+              'close': '61550.00',
+              'volume': '1200.00',
+            },
+          ],
+        },
+        'meta': {
+          'provider': 'provider-a',
+          'developmentProvider': false,
+          'availability': 'available',
+          'freshness': {
+            'status': 'fresh',
+            'source': 'provider',
+            'fetchedAt': '2026-08-22T08:01:00Z',
+            'cachedAt': '2026-08-22T08:01:00Z',
+          },
+          'completeness': {
+            'complete': false,
+            'expectedCandleCount': 2,
+            'returnedCandleCount': 1,
+            'missingCandleCount': 1,
+            'gaps': [
+              {
+                'from': '2026-08-22T08:00:00Z',
+                'to': '2026-08-22T08:00:00Z',
+                'missingCandleCount': 1,
+              },
+            ],
+          },
+        },
+      });
+
+      expect(series.candles, hasLength(1));
+      expect(series.complete, isFalse);
+      expect(series.missingCandleCount, 1);
+      expect(series.gaps, hasLength(1));
+      expect(series.canRenderCandles, isFalse);
+    });
+
+    test('refuses to chart an undeclared timestamp gap', () {
+      final series = mapSignalCandleSeries({
+        'data': {
+          'interval': '4h',
+          'lastPrice': '61700.00',
+          'lastPriceAt': '2026-08-22T12:00:00Z',
+          'candles': [
+            {
+              'timestamp': '2026-08-22T04:00:00Z',
+              'open': '61000.00',
+              'high': '61600.00',
+              'low': '60800.00',
+              'close': '61550.00',
+              'volume': '1200.00',
+            },
+            {
+              'timestamp': '2026-08-22T12:00:00Z',
+              'open': '61550.00',
+              'high': '61800.00',
+              'low': '61400.00',
+              'close': '61700.00',
+              'volume': '1300.00',
+            },
+          ],
+        },
+        'meta': {
+          'provider': 'provider-a',
+          'developmentProvider': false,
+          'availability': 'available',
+          'freshness': {'status': 'fresh', 'source': 'provider'},
+          'completeness': {
+            'complete': true,
+            'expectedCandleCount': 2,
+            'returnedCandleCount': 2,
+            'missingCandleCount': 0,
+            'gaps': [],
+          },
+        },
+      });
+
+      expect(series.canRenderCandles, isFalse);
+    });
   });
 
   group('Push deep links', () {

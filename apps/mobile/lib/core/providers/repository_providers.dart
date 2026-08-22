@@ -135,6 +135,14 @@ final signalDetailProvider = FutureProvider.family<SignalDetail?, String>((ref, 
   return ref.read(signalsRepositoryProvider).fetchSignalDetail(slug, scenario: scenario);
 });
 
+final signalCandlesProvider =
+    FutureProvider.family<SignalCandleSeries, String>((ref, slug) async {
+  final scenario = ref.watch(fixtureScenarioProvider);
+  return ref
+      .read(signalsRepositoryProvider)
+      .fetchSignalCandles(slug, scenario: scenario);
+});
+
 final legalContentProvider = FutureProvider<LegalContent>((ref) {
   return ref.watch(signalsRepositoryProvider).fetchLegalContent();
 });

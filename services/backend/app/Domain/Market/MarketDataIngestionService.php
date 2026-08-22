@@ -43,8 +43,14 @@ class MarketDataIngestionService
         $totalCandles = 0;
 
         foreach ($instruments as $instrument) {
-            $candles = $this->provider->getCandles($instrument, $interval, $from, $to);
-            $totalCandles += $this->candleRepository->upsertCandles($instrument, $interval, $candles);
+            $batch = $this->provider->getCandles(
+                $instrument,
+                $interval,
+                $from,
+                $to,
+                (int) config('market_data.request_timeout_ms', 4000),
+            );
+            $totalCandles += $this->candleRepository->upsertCandles($instrument, $interval, $batch->candles);
         }
 
         return [

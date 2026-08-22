@@ -89,6 +89,16 @@ enum ServiceHealth {
   final String label;
 }
 
+enum CandleFreshness {
+  fresh('Fresh'),
+  stale('Stale'),
+  unavailable('Unavailable');
+
+  const CandleFreshness(this.label);
+
+  final String label;
+}
+
 enum SignalOutcome {
   win('Win'),
   loss('Loss'),

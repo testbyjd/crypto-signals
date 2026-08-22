@@ -8,6 +8,29 @@ DateTime parseUtcTimestamp(String? value, {DateTime? fallback}) {
   return DateTime.parse(value).toUtc();
 }
 
+DateTime? parseNullableUtcTimestamp(Object? value) {
+  if (value is! String || value.isEmpty) return null;
+  return DateTime.tryParse(value)?.toUtc();
+}
+
+DateTime _requiredCandleTimestamp(Object? value) {
+  final parsed = parseNullableUtcTimestamp(value);
+  if (parsed == null) {
+    throw const FormatException('OHLC candle timestamp is missing or invalid.');
+  }
+  return parsed;
+}
+
+String _requiredCandleDecimal(Map<String, dynamic> json, String field) {
+  final value = json[field];
+  if (value is! String ||
+      value.isEmpty ||
+      double.tryParse(value) == null) {
+    throw FormatException('OHLC candle $field is missing or invalid.');
+  }
+  return value;
+}
+
 MarketType parseMarketType(String? value) {
   return MarketType.values.firstWhere(
     (item) => item.apiValue == (value ?? '').toUpperCase(),
@@ -183,6 +206,60 @@ SignalDetail mapSignalDetail(Map<String, dynamic> json) {
     originalEntryMin: summary.entryMin,
     originalEntryMax: summary.entryMax,
     originalStopLoss: summary.stopLoss,
+  );
+}
+
+SignalCandleSeries mapSignalCandleSeries(Map<String, dynamic> envelope) {
+  final data = envelope['data'] as Map<String, dynamic>? ?? {};
+  final meta = envelope['meta'] as Map<String, dynamic>? ?? {};
+  final freshness = meta['freshness'] as Map<String, dynamic>? ?? {};
+  final completeness = meta['completeness'] as Map<String, dynamic>? ?? {};
+  final candles = (data['candles'] as List<dynamic>? ?? [])
+      .whereType<Map<String, dynamic>>()
+      .map(
+        (candle) => OhlcvCandle(
+          timestamp: _requiredCandleTimestamp(candle['timestamp']),
+          open: _requiredCandleDecimal(candle, 'open'),
+          high: _requiredCandleDecimal(candle, 'high'),
+          low: _requiredCandleDecimal(candle, 'low'),
+          close: _requiredCandleDecimal(candle, 'close'),
+          volume: _requiredCandleDecimal(candle, 'volume'),
+        ),
+      )
+      .toList(growable: false);
+  final gaps = (completeness['gaps'] as List<dynamic>? ?? [])
+      .whereType<Map<String, dynamic>>()
+      .map(
+        (gap) => CandleGap(
+          from: _requiredCandleTimestamp(gap['from']),
+          to: _requiredCandleTimestamp(gap['to']),
+          missingCandleCount: gap['missingCandleCount'] as int? ?? 0,
+        ),
+      )
+      .toList(growable: false);
+  final freshnessStatus = switch (freshness['status']) {
+    'fresh' => CandleFreshness.fresh,
+    'stale' => CandleFreshness.stale,
+    _ => CandleFreshness.unavailable,
+  };
+
+  return SignalCandleSeries(
+    candles: candles,
+    interval: data['interval'] as String?,
+    lastPrice: data['lastPrice'] as String?,
+    lastPriceAt: parseNullableUtcTimestamp(data['lastPriceAt']),
+    available: meta['availability'] == 'available',
+    complete: completeness['complete'] as bool? ?? false,
+    expectedCandleCount: completeness['expectedCandleCount'] as int? ?? 0,
+    missingCandleCount: completeness['missingCandleCount'] as int? ?? 0,
+    gaps: gaps,
+    provider: meta['provider'] as String? ?? 'unknown',
+    developmentProvider: meta['developmentProvider'] as bool? ?? false,
+    freshness: freshnessStatus,
+    source: freshness['source'] as String? ?? 'none',
+    fetchedAt: parseNullableUtcTimestamp(freshness['fetchedAt']),
+    cachedAt: parseNullableUtcTimestamp(freshness['cachedAt']),
+    message: meta['message'] as String?,
   );
 }
 

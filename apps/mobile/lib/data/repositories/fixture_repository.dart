@@ -52,6 +52,18 @@ class FixtureRepository implements SignalsRepository {
   }
 
   @override
+  Future<SignalCandleSeries> fetchSignalCandles(
+    String slug, {
+    FixtureScenario scenario = FixtureScenario.normal,
+  }) async {
+    await _simulateLatency(scenario);
+    if (scenario == FixtureScenario.error) {
+      throw Exception('Unable to load candle data.');
+    }
+    return buildFixtureSignalCandles(slug, scenario: scenario);
+  }
+
+  @override
   Future<PerformanceMetrics> fetchPerformance({
     String range = '30d',
     FixtureScenario scenario = FixtureScenario.normal,

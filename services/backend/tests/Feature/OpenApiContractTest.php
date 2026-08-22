@@ -54,6 +54,31 @@ class OpenApiContractTest extends TestCase
         );
     }
 
+    public function test_signal_candles_match_contract(): void
+    {
+        $slug = Signal::query()->whereNotNull('public_slug')->value('public_slug');
+        $this->assertNotNull($slug);
+
+        $this->assertMatchesContract(
+            'GET',
+            '/v1/signals/{publicSlug}/candles',
+            $this->getJson('/v1/signals/'.$slug.'/candles'),
+        );
+    }
+
+    public function test_signal_candle_range_error_matches_contract(): void
+    {
+        $slug = Signal::query()->whereNotNull('public_slug')->value('public_slug');
+        $this->assertNotNull($slug);
+
+        $this->assertMatchesContract(
+            'GET',
+            '/v1/signals/{publicSlug}/candles',
+            $this->getJson('/v1/signals/'.$slug.'/candles?from=not-a-timestamp'),
+            422,
+        );
+    }
+
     public function test_performance_matches_contract(): void
     {
         $this->assertMatchesContract('GET', '/v1/performance', $this->getJson('/v1/performance'));
@@ -164,9 +189,15 @@ class OpenApiContractTest extends TestCase
         return [$installationId, (string) $register->json('data.secret')];
     }
 
-    private function assertMatchesContract(string $method, string $operationPath, TestResponse $response): void
-    {
-        $response->assertSuccessful();
+    private function assertMatchesContract(
+        string $method,
+        string $operationPath,
+        TestResponse $response,
+        ?int $expectedStatus = null,
+    ): void {
+        $expectedStatus === null
+            ? $response->assertSuccessful()
+            : $response->assertStatus($expectedStatus);
 
         $contractPath = str_starts_with($operationPath, '/v1')
             ? substr($operationPath, 3)

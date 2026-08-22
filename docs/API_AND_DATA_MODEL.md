@@ -220,6 +220,19 @@ Must return sample sizes and methodology version.
 GET /v1/markets/tickers?symbols=BTCUSDT,ETHUSDT
 ```
 
+### Signal candles
+
+```http
+GET /v1/signals/{public_slug}/candles?from=2026-08-20T00:00:00Z&to=2026-08-23T00:00:00Z
+```
+
+Uses the signal's exact exchange instrument and timeframe. Returns provider-supplied
+UTC OHLCV candles only, plus provider/development-source flags, cache freshness,
+the normalized requested/actual range, and explicit completeness/gap counts.
+Missing candles are never filled or interpolated. An unavailable or incomplete
+range remains a successful, machine-readable presentation state so clients can
+show the setup-level fallback without presenting gaps as real market data.
+
 ### Public legal/config
 
 ```http

@@ -53,6 +53,14 @@ class DelegatingSignalsRepository implements SignalsRepository {
   }
 
   @override
+  Future<SignalCandleSeries> fetchSignalCandles(
+    String slug, {
+    FixtureScenario scenario = FixtureScenario.normal,
+  }) {
+    return _active.fetchSignalCandles(slug, scenario: scenario);
+  }
+
+  @override
   Future<PerformanceMetrics> fetchPerformance({
     String range = '30d',
     FixtureScenario scenario = FixtureScenario.normal,

@@ -1,4 +1,5 @@
 import 'package:crypto_signals/data/fixtures/fixture_data.dart';
+import 'package:crypto_signals/data/models/models.dart';
 import 'package:crypto_signals/data/models/enums.dart';
 import 'package:crypto_signals/core/providers/repository_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 List<Override> testProviderOverrides({
   FixtureScenario scenario = FixtureScenario.normal,
+  SignalCandleSeries? candleSeries,
 }) {
   return [
     homeDataProvider.overrideWith((ref) async {
@@ -24,6 +26,10 @@ List<Override> testProviderOverrides({
       return buildFixturePerformance(range: range);
     }),
     signalDetailProvider.overrideWith((ref, slug) async => fixtureSignalDetails[slug]),
+    signalCandlesProvider.overrideWith(
+      (ref, slug) async =>
+          candleSeries ?? buildFixtureSignalCandles(slug, scenario: scenario),
+    ),
     signalsFeedProvider.overrideWith((ref, filters) async {
       if (scenario == FixtureScenario.error) {
         throw Exception('Unable to load signals.');

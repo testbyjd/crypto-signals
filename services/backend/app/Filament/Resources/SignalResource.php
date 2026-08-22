@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Domain\Market\CandleInterval;
 use App\Domain\Performance\SignalRecalculationService;
 use App\Domain\Shared\Enums\RiskLevel;
 use App\Domain\Shared\Enums\SignalDirection;
@@ -43,7 +44,9 @@ class SignalResource extends Resource
                     ->options(collect(SignalDirection::cases())->mapWithKeys(fn ($c) => [$c->value => $c->value]))
                     ->required()
                     ->disabled(fn (?Signal $record) => $record?->isPublished() ?? false),
-                Forms\Components\TextInput::make('timeframe')->required()->maxLength(16)
+                Forms\Components\Select::make('timeframe')
+                    ->options(collect(CandleInterval::timeframeMap())->mapWithKeys(fn ($interval, $timeframe) => [$timeframe => $timeframe]))
+                    ->required()
                     ->disabled(fn (?Signal $record) => $record?->isPublished() ?? false),
                 Forms\Components\Select::make('risk_level')
                     ->options(collect(RiskLevel::cases())->mapWithKeys(fn ($c) => [$c->value => $c->value]))

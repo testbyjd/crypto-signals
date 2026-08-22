@@ -24,7 +24,9 @@ class ExchangeResource extends Resource
             Forms\Components\TextInput::make('code')->required()->maxLength(32),
             Forms\Components\TextInput::make('name')->required(),
             Forms\Components\Toggle::make('enabled')->default(true),
-            Forms\Components\TextInput::make('market_data_provider')->default('mock')->required(),
+            Forms\Components\TextInput::make('market_data_provider')
+                ->default('development-deterministic')
+                ->required(),
         ]);
     }
 

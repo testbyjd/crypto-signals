@@ -10,6 +10,6 @@ class MarketCandle
         public readonly string $high,
         public readonly string $low,
         public readonly string $close,
-        public readonly ?string $volume = null,
+        public readonly string $volume,
     ) {}
 }

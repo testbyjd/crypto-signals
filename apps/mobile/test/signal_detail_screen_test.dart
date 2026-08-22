@@ -1,6 +1,9 @@
 import 'package:crypto_signals/core/providers/app_providers.dart';
 import 'package:crypto_signals/core/theme/app_theme.dart';
 import 'package:crypto_signals/core/widgets/common_widgets.dart';
+import 'package:crypto_signals/core/widgets/candlestick_chart.dart';
+import 'package:crypto_signals/data/models/enums.dart';
+import 'package:crypto_signals/data/models/models.dart';
 import 'package:crypto_signals/features/signals/signal_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,11 +43,78 @@ void main() {
     expect(find.byType(LoadingSkeleton), findsNothing);
     expect(find.text('Signal not found'), findsNothing);
     expect(find.text('BTC/USDT'), findsOneWidget);
+    expect(find.byType(CandlestickChart), findsOneWidget);
+    expect(find.text('DEVELOPMENT CANDLES'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Rationale'),
       120,
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Rationale'), findsOneWidget);
+  });
+
+  testWidgets('incomplete OHLC range visibly falls back to setup diagram', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'onboarding_completed': true,
+      'fixture_scenario': 'normal',
+      'data_source_mode': 'fixture',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final incomplete = SignalCandleSeries(
+      candles: [
+        OhlcvCandle(
+          timestamp: DateTime.utc(2026, 8, 22, 0),
+          open: '61000.00',
+          high: '62000.00',
+          low: '60500.00',
+          close: '61500.00',
+          volume: '1200.00',
+        ),
+      ],
+      interval: '4h',
+      lastPrice: '61500.00',
+      lastPriceAt: DateTime.utc(2026, 8, 22, 0),
+      available: true,
+      complete: false,
+      expectedCandleCount: 2,
+      missingCandleCount: 1,
+      gaps: [
+        CandleGap(
+          from: DateTime.utc(2026, 8, 22, 4),
+          to: DateTime.utc(2026, 8, 22, 4),
+          missingCandleCount: 1,
+        ),
+      ],
+      provider: 'test-provider',
+      developmentProvider: false,
+      freshness: CandleFreshness.fresh,
+      source: 'provider',
+      fetchedAt: DateTime.utc(2026, 8, 22, 8),
+      cachedAt: DateTime.utc(2026, 8, 22, 8),
+      message: 'Missing candle was not filled.',
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          ...testProviderOverrides(candleSeries: incomplete),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          home: const SignalDetailScreen(slug: 'btc-usdt-long-01j8btc001'),
+        ),
+      ),
+    );
+    await settleAsyncContent(tester);
+
+    expect(find.text('OHLC RANGE INCOMPLETE'), findsOneWidget);
+    expect(find.byType(CandlestickChart), findsNothing);
+    expect(find.textContaining('Gaps were not filled'), findsOneWidget);
   });
 }

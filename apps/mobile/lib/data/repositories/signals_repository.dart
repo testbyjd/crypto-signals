@@ -27,6 +27,11 @@ abstract class SignalsRepository {
     FixtureScenario scenario = FixtureScenario.normal,
   });
 
+  Future<SignalCandleSeries> fetchSignalCandles(
+    String slug, {
+    FixtureScenario scenario = FixtureScenario.normal,
+  });
+
   Future<PerformanceMetrics> fetchPerformance({
     String range = '30d',
     FixtureScenario scenario = FixtureScenario.normal,

@@ -27,7 +27,7 @@ class MarketCandleRepository
         return MarketCandle::query()
             ->where('instrument_id', $instrument->id)
             ->where('interval', $interval)
-            ->where('provider', $this->provider->health()->provider)
+            ->where('provider', $this->provider->name())
             ->where('open_time', '>=', $from)
             ->where('open_time', '<=', $to)
             ->orderBy('open_time')
@@ -39,7 +39,7 @@ class MarketCandleRepository
      */
     public function upsertCandles(Instrument $instrument, string $interval, array $candles): int
     {
-        $provider = $this->provider->health()->provider;
+        $provider = $this->provider->name();
         $count = 0;
 
         foreach ($candles as $candle) {

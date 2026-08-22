@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/providers/repository_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/widgets/candlestick_chart.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/setup_chart.dart';
 import '../../data/models/enums.dart';
@@ -19,6 +20,7 @@ class SignalDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final detailAsync = ref.watch(signalDetailProvider(slug));
+    final candlesAsync = ref.watch(signalCandlesProvider(slug));
     final legalAsync = ref.watch(legalContentProvider);
 
     return Scaffold(
@@ -76,7 +78,14 @@ class SignalDetailScreen extends ConsumerWidget {
 
           return RefreshIndicator(
             color: AppColors.brandPrimary,
-            onRefresh: () async => ref.invalidate(signalDetailProvider(slug)),
+            onRefresh: () async {
+              ref.invalidate(signalDetailProvider(slug));
+              ref.invalidate(signalCandlesProvider(slug));
+              await Future.wait([
+                ref.read(signalDetailProvider(slug).future),
+                ref.read(signalCandlesProvider(slug).future),
+              ]);
+            },
             child: ListView(
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
               children: [
@@ -92,42 +101,18 @@ class SignalDetailScreen extends ConsumerWidget {
                   gradient: AppGradients.surfaceGlow,
                   child: Column(
                     children: [
-                      SetupChart(
-                        signal: summary,
-                        targets: detail.targets,
-                        currentPrice: detail.currentPrice,
+                      _SignalMarketChart(
+                        detail: detail,
+                        candlesAsync: candlesAsync,
                         observedPrices: observedPrices,
-                        priceMarkerLabel: hasCurrentSnapshot ? 'NOW' : 'LAST',
-                        // A hard 306 overflowed the card on shorter viewports.
-                        height: MediaQuery.sizeOf(context).height < 820 ? 236 : 306,
+                        hasCurrentSnapshot: hasCurrentSnapshot,
+                        height: MediaQuery.sizeOf(context).height < 820 ? 258 : 302,
                       ),
                       const SizedBox(height: 13),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: LabelValue(
-                              label: 'Risk / reward',
-                              value: '1 : ${riskReward.toStringAsFixed(2)}',
-                              icon: Icons.balance_rounded,
-                            ),
-                          ),
-                          Expanded(
-                            child: LabelValue(
-                              label: 'Potential gain',
-                              value: '+${potentialGain.toStringAsFixed(2)}%',
-                              valueColor: AppColors.positive,
-                              icon: Icons.arrow_upward_rounded,
-                            ),
-                          ),
-                          Expanded(
-                            child: LabelValue(
-                              label: 'Potential loss',
-                              value: '−${potentialLoss.toStringAsFixed(2)}%',
-                              valueColor: AppColors.negative,
-                              icon: Icons.arrow_downward_rounded,
-                            ),
-                          ),
-                        ],
+                      _SetupMetrics(
+                        riskReward: riskReward,
+                        potentialGain: potentialGain,
+                        potentialLoss: potentialLoss,
                       ),
                       const SizedBox(height: 16),
                       SetupProgress(signal: summary),
@@ -231,6 +216,304 @@ class SignalDetailScreen extends ConsumerWidget {
           );
         },
       ),
+    );
+  }
+}
+
+class _SignalMarketChart extends StatelessWidget {
+  const _SignalMarketChart({
+    required this.detail,
+    required this.candlesAsync,
+    required this.observedPrices,
+    required this.hasCurrentSnapshot,
+    required this.height,
+  });
+
+  final SignalDetail detail;
+  final AsyncValue<SignalCandleSeries> candlesAsync;
+  final List<String> observedPrices;
+  final bool hasCurrentSnapshot;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return candlesAsync.when(
+      loading: () => _SetupDiagramFallback(
+        detail: detail,
+        observedPrices: observedPrices,
+        hasCurrentSnapshot: hasCurrentSnapshot,
+        height: height,
+        title: 'Loading verified candles',
+        message: 'Setup levels are shown until the OHLC range has been checked.',
+        icon: Icons.hourglass_top_rounded,
+      ),
+      error: (error, _) => _SetupDiagramFallback(
+        detail: detail,
+        observedPrices: observedPrices,
+        hasCurrentSnapshot: hasCurrentSnapshot,
+        height: height,
+        title: 'Candles unavailable',
+        message: 'The market-data request failed. Showing the setup-level diagram instead.',
+        icon: Icons.cloud_off_outlined,
+      ),
+      data: (series) {
+        if (!series.canRenderCandles) {
+          final incomplete = series.available && !series.complete;
+          final missing = series.missingCandleCount;
+          return _SetupDiagramFallback(
+            detail: detail,
+            observedPrices: observedPrices,
+            hasCurrentSnapshot: hasCurrentSnapshot,
+            height: height,
+            title: incomplete ? 'OHLC range incomplete' : 'Candles unavailable',
+            message: incomplete
+                ? '$missing ${missing == 1 ? 'candle is' : 'candles are'} missing. Gaps were not filled; the setup-level diagram is shown.'
+                : (series.message ?? 'No verified candle range is available. Showing setup levels only.'),
+            icon: incomplete ? Icons.broken_image_outlined : Icons.candlestick_chart_outlined,
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _MarketDataNotice(series: series),
+            const SizedBox(height: 10),
+            CandlestickChart(
+              signal: detail.summary,
+              targets: detail.targets,
+              series: series,
+              timestampMarkers: _timestampMarkers(detail),
+              height: height,
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  List<ChartTimestampMarker> _timestampMarkers(SignalDetail signalDetail) {
+    final markers = <ChartTimestampMarker>[
+      ChartTimestampMarker(
+        label: 'PUBLISHED',
+        timestamp: signalDetail.summary.publishedAt,
+      ),
+      for (final event in signalDetail.events)
+        if (event.type != SignalEventType.targetHit)
+        ChartTimestampMarker(
+          label: switch (event.type) {
+            SignalEventType.published => 'PUBLISHED',
+            SignalEventType.entryTriggered => 'ENTRY',
+            SignalEventType.targetHit => 'TARGET HIT',
+            SignalEventType.stopHit => 'STOP HIT',
+            SignalEventType.expired => 'EXPIRED',
+            SignalEventType.cancelled => 'CANCELLED',
+            SignalEventType.correction => 'CORRECTION',
+            SignalEventType.manualOverride => 'OVERRIDE',
+            SignalEventType.ambiguous => 'AMBIGUOUS',
+          },
+          timestamp: event.occurredAt,
+        ),
+      for (final target in signalDetail.targets)
+        if (target.hitAt != null)
+          ChartTimestampMarker(
+            label: 'TP${target.sequence} HIT',
+            timestamp: target.hitAt!,
+          ),
+      ChartTimestampMarker(
+        label: 'EXPIRES',
+        timestamp: signalDetail.summary.expiresAt,
+      ),
+    ];
+    final seen = <String>{};
+    return markers.where((marker) {
+      final key = '${marker.label}:${marker.timestamp.toUtc().toIso8601String()}';
+      return seen.add(key);
+    }).toList(growable: false);
+  }
+}
+
+class _MarketDataNotice extends StatelessWidget {
+  const _MarketDataNotice({required this.series});
+
+  final SignalCandleSeries series;
+
+  @override
+  Widget build(BuildContext context) {
+    final needsAttention = series.developmentProvider ||
+        series.freshness != CandleFreshness.fresh;
+    final color = needsAttention ? AppColors.caution : AppColors.brandTealBright;
+    final title = series.developmentProvider
+        ? 'DEVELOPMENT CANDLES'
+        : series.freshness == CandleFreshness.stale
+            ? 'STALE CANDLE RANGE'
+            : 'VERIFIED OHLC · ${series.interval?.toUpperCase() ?? ''}';
+    final providerDetail = series.message ??
+        (series.fetchedAt == null
+            ? 'Provider ${series.provider}'
+            : 'Provider ${series.provider} · updated ${formatRelativeAge(series.fetchedAt!)}');
+    final detail = series.lastPriceAt == null
+        ? providerDetail
+        : '$providerDetail · last candle ${formatLocalTimestamp(series.lastPriceAt!)}';
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: color.withValues(alpha: 0.38)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            needsAttention ? Icons.science_outlined : Icons.verified_outlined,
+            color: color,
+            size: 18,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 2),
+                Text(detail, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SetupDiagramFallback extends StatelessWidget {
+  const _SetupDiagramFallback({
+    required this.detail,
+    required this.observedPrices,
+    required this.hasCurrentSnapshot,
+    required this.height,
+    required this.title,
+    required this.message,
+    required this.icon,
+  });
+
+  final SignalDetail detail;
+  final List<String> observedPrices;
+  final bool hasCurrentSnapshot;
+  final double height;
+  final String title;
+  final String message;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: AppColors.caution.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: AppColors.caution.withValues(alpha: 0.42)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: AppColors.caution, size: 19),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title.toUpperCase(),
+                      style: const TextStyle(color: AppColors.caution, fontSize: 10, fontWeight: FontWeight.w900),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(message, style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        SetupChart(
+          signal: detail.summary,
+          targets: detail.targets,
+          currentPrice: detail.currentPrice,
+          observedPrices: observedPrices,
+          priceMarkerLabel: hasCurrentSnapshot ? 'NOW' : 'LAST',
+          height: height,
+        ),
+      ],
+    );
+  }
+}
+
+class _SetupMetrics extends StatelessWidget {
+  const _SetupMetrics({
+    required this.riskReward,
+    required this.potentialGain,
+    required this.potentialLoss,
+  });
+
+  final double riskReward;
+  final double potentialGain;
+  final double potentialLoss;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [
+      LabelValue(
+        label: 'Risk / reward',
+        value: '1 : ${riskReward.toStringAsFixed(2)}',
+        icon: Icons.balance_rounded,
+      ),
+      LabelValue(
+        label: 'Potential gain',
+        value: '+${potentialGain.toStringAsFixed(2)}%',
+        valueColor: AppColors.positive,
+        icon: Icons.arrow_upward_rounded,
+      ),
+      LabelValue(
+        label: 'Potential loss',
+        value: '−${potentialLoss.toStringAsFixed(2)}%',
+        valueColor: AppColors.negative,
+        icon: Icons.arrow_downward_rounded,
+      ),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stack = MediaQuery.textScalerOf(context).scale(1) > 1.25 ||
+            constraints.maxWidth < 320;
+        if (stack) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var index = 0; index < items.length; index++) ...[
+                items[index],
+                if (index != items.length - 1) const SizedBox(height: 10),
+              ],
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var index = 0; index < items.length; index++) ...[
+              Expanded(child: items[index]),
+              if (index != items.length - 1) const SizedBox(width: 8),
+            ],
+          ],
+        );
+      },
     );
   }
 }

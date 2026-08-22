@@ -47,14 +47,14 @@ class MarketSnapshotCache
             self::CACHE_TTL_SECONDS,
             fn () => MarketSnapshot::query()
                 ->where('instrument_id', $instrument->id)
-                ->where('provider', $this->provider->health()->provider)
+                ->where('provider', $this->provider->name())
                 ->first(),
         );
     }
 
     private function storeSnapshot(Instrument $instrument, MarketTicker $ticker): MarketSnapshot
     {
-        $provider = $this->provider->health()->provider;
+        $provider = $this->provider->name();
 
         $snapshot = MarketSnapshot::query()->updateOrCreate(
             [
@@ -79,6 +79,6 @@ class MarketSnapshotCache
 
     private function cacheKey(Instrument $instrument): string
     {
-        return 'market_snapshot:'.$instrument->id;
+        return 'market_snapshot:'.hash('sha256', $this->provider->name()).':'.$instrument->id;
     }
 }

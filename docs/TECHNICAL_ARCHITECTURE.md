@@ -106,8 +106,10 @@ Define interfaces:
 
 ```text
 MarketDataProvider
+- name()
+- isDevelopmentOnly()
 - getTicker(instrument)
-- getCandles(instrument, interval, from, to)
+- getCandles(instrument, interval, from, to, timeoutMilliseconds) -> MarketCandleBatch
 - getBatchTickers(instruments)
 - health()
 ```
@@ -121,6 +123,8 @@ Requirements:
 - exponential backoff with jitter
 - provider health and last-success timestamps
 - no false “live” label when data is delayed
+- never fill or interpolate provider candle gaps; report incomplete ranges
+- reject development-only adapters in production
 - ability to add a second provider later without changing the signal domain
 
 ## 6. Signal engine

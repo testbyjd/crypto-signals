@@ -29,7 +29,7 @@ Update this file as work is completed. Keep entries short and factual.
 - Local infra defaults via `infra/docker-compose.yml` (PostgreSQL 17, Redis 7); production overlay in `infra/docker-compose.prod.yml` + Nginx TLS template.
 - Legal public URLs are configurable via `LEGAL_*` env vars; blank values fall back to `APP_URL/legal/*`.
 - Installation inactivity prune: `installations:prune-inactive` daily, default 90 days (`INSTALLATION_INACTIVITY_DAYS`).
-- Stage 2 market data uses a `MockMarketDataProvider` behind `MarketDataProvider`; live exchange ingestion deferred until a production provider is chosen.
+- OHLC market data stays behind `MarketDataProvider`; the bundled `development-deterministic` adapter is offline-only, labels every response as development data, and is rejected in production. A real production adapter must be selected explicitly.
 - Admin roles: `SUPER_ADMIN`, `EDITOR`, `VIEWER`. Local admin seed: `admin@crypto-signals.local` / `change_me_local_only` (local only, not for production).
 - Published signal price fields are immutable at the model layer; non-price corrections use revisions + `CORRECTION_PUBLISHED` events.
 - Performance methodology v1.0: entry midpoint for normalized return; TP1-before-SL = win; same-candle TP1+SL = `AMBIGUOUS`; conservative aggregates count ambiguous as loss.
@@ -116,3 +116,11 @@ Stage 4 defects fixed during API verification: home ticker duplicate symbols; un
 - Signal detail charts use an in-repository `CustomPainter`; no chart/runtime/telemetry dependency was added.
 - The live signal-detail API has no separate current-price field and performance aggregates have no market-type split. The UI labels the latest recorded lifecycle price honestly and does not infer a spot/futures breakdown.
 - Launcher, splash, in-app, and Play icon assets are rendered from `brand/source_logo.ai`; the legacy placeholder store artwork was removed.
+
+## OHLC market-data pass (2026-08-23)
+
+- Added signal-scoped `GET /v1/signals/{publicSlug}/candles` with OHLCV strings, configurable provider request timeout, fresh/stale caching, freshness/source metadata, and explicit range-completeness/gap metadata.
+- Provider candle batches are boundary/decimal/OHLCV validated. Missing candles remain absent; no interpolation or substitution is performed.
+- Signal Detail uses an interactive in-repository `CustomPainter` candlestick/volume chart with entry, every target, stop, last candle price, and lifecycle timestamps. The setup-level diagram remains the visibly labelled unavailable/incomplete fallback.
+- No mobile chart dependency or telemetry SDK was added.
+- Backend Pint and PHPUnit pass (67 tests, 64 passed, 3 skipped, 233 assertions). Flutter/Dart commands were intentionally not run in this sandbox per owner instruction.
