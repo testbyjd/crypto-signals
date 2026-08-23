@@ -30,11 +30,7 @@ class MarketTickerController extends Controller
 
         $canonicalSnapshots = $marketSnapshots->refreshMany($instruments->all());
 
-        $snapshots = Instrument::query()
-            ->whereIn('id', $instruments->pluck('id'))
-            ->with(['marketSnapshot', 'exchange'])
-            ->orderBy('symbol')
-            ->get()
+        $snapshots = $instruments
             ->filter(fn (Instrument $i) => $i->marketSnapshot !== null);
 
         return response()->json([

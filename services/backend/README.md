@@ -1,3 +1,13 @@
+# Crypto Signals backend
+
+Production market data uses Binance public REST and does not require an API key. For deterministic offline work, set `MARKET_DATA_PROVIDER=development`; that provider is rejected when `APP_ENV=production`.
+
+The live Binance smoke test is included in the test suite but skipped by default. Run it explicitly with outbound HTTPS available:
+
+```bash
+RUN_BINANCE_LIVE_SMOKE=1 php artisan test tests/Live/BinanceMarketDataProviderLiveTest.php
+```
+
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
 <p align="center">

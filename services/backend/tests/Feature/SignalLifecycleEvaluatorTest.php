@@ -51,6 +51,15 @@ class SignalLifecycleEvaluatorTest extends TestCase
         $this->assertSame(SignalStatus::Won, $evaluated->status);
         $this->assertNotNull($evaluated->entry_triggered_at);
         $this->assertNotNull($evaluated->targets->first()->hit_at);
+        $this->assertTrue($evaluated->closed_at?->equalTo($this->publishedAt->addHours(2)));
+        $this->assertSame(
+            [
+                SignalEventType::Published,
+                SignalEventType::EntryTriggered,
+                SignalEventType::TargetHit,
+            ],
+            $evaluated->events->pluck('type')->all(),
+        );
         $this->assertSame(SignalOutcome::Win, SignalOutcomeClassifier::classify($evaluated));
         $this->assertSame('2.7642', SignalOutcomeClassifier::normalizedReturn($evaluated));
     }
@@ -77,6 +86,17 @@ class SignalLifecycleEvaluatorTest extends TestCase
         CarbonImmutable::setTestNow();
 
         $this->assertSame(SignalStatus::Lost, $evaluated->status);
+        $this->assertNotNull($evaluated->entry_triggered_at);
+        $this->assertTrue($evaluated->closed_at?->equalTo($this->publishedAt->addHours(2)));
+        $this->assertSame(
+            [
+                SignalEventType::Published,
+                SignalEventType::EntryTriggered,
+                SignalEventType::StopHit,
+            ],
+            $evaluated->events->pluck('type')->all(),
+        );
+        $this->assertSame('59800.00000000', (string) $evaluated->events->last()->market_price);
         $this->assertSame(SignalOutcome::Loss, SignalOutcomeClassifier::classify($evaluated));
         $this->assertSame('-2.7642', SignalOutcomeClassifier::normalizedReturn($evaluated));
     }
@@ -214,6 +234,12 @@ class SignalLifecycleEvaluatorTest extends TestCase
 
         $this->assertSame(SignalStatus::ExpiredNotTriggered, $evaluated->status);
         $this->assertNull($evaluated->entry_triggered_at);
+        $this->assertTrue($evaluated->closed_at?->equalTo($expiresAt));
+        $this->assertSame(
+            [SignalEventType::Published, SignalEventType::Expired],
+            $evaluated->events->pluck('type')->all(),
+        );
+        $this->assertSame('expired_without_entry', $evaluated->events->last()->payload_json['reason']);
         $this->assertSame(SignalOutcome::Expired, SignalOutcomeClassifier::classify($evaluated));
     }
 

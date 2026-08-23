@@ -16,7 +16,7 @@ class ExchangeInstrumentSeeder extends Seeder
             [
                 'name' => 'Binance',
                 'enabled' => true,
-                'market_data_provider' => 'development-deterministic',
+                'market_data_provider' => 'binance',
             ],
         );
 

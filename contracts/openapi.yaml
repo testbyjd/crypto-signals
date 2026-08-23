@@ -45,6 +45,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HomeResponse'
+        '503':
+          description: Market data provider failed and no cached ticker snapshot exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /signals:
     get:
       summary: Signal feed
@@ -101,6 +107,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SignalDetailEnvelope'
+        '503':
+          description: Market data provider failed and no cached ticker snapshot exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /signals/{publicSlug}/candles:
     get:
       summary: Signal-scoped OHLCV candle range
@@ -140,6 +152,12 @@ paths:
                 $ref: '#/components/schemas/SignalCandleResponse'
         '422':
           description: Invalid or excessive candle range
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Market data provider failed and no cached ticker snapshot exists
           content:
             application/json:
               schema:
@@ -187,6 +205,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TickerListResponse'
+        '503':
+          description: Market data provider failed and no cached ticker snapshot exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /content/daily-brief:
     get:
       summary: Published daily brief

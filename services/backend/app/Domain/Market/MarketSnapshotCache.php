@@ -10,8 +10,6 @@ use Illuminate\Support\Facades\Cache;
 
 class MarketSnapshotCache
 {
-    private const CACHE_TTL_SECONDS = 30;
-
     public function __construct(
         private readonly MarketDataProvider $provider,
     ) {}
@@ -29,22 +27,35 @@ class MarketSnapshotCache
      */
     public function refreshBatch(array $instruments): array
     {
-        $tickers = $this->provider->getBatchTickers($instruments);
-        $snapshots = [];
-
-        foreach ($instruments as $instrument) {
-            $ticker = $tickers[$instrument->symbol] ?? $this->provider->getTicker($instrument);
-            $snapshots[] = $this->storeSnapshot($instrument, $ticker);
+        $groups = [];
+        foreach ($instruments as $index => $instrument) {
+            $marketType = $instrument->market_type?->value ?? 'UNCLASSIFIED';
+            $groups[$marketType][$index] = $instrument;
         }
 
-        return $snapshots;
+        $snapshots = [];
+        foreach ($groups as $marketInstruments) {
+            // The provider contract keys tickers by symbol. Fetching each market
+            // type separately prevents a shared symbol such as BTCUSDT from
+            // ever resolving a futures quote for spot (or vice versa).
+            $tickers = $this->provider->getBatchTickers(array_values($marketInstruments));
+
+            foreach ($marketInstruments as $index => $instrument) {
+                $ticker = $tickers[$instrument->symbol] ?? $this->provider->getTicker($instrument);
+                $snapshots[$index] = $this->storeSnapshot($instrument, $ticker);
+            }
+        }
+
+        ksort($snapshots, SORT_NUMERIC);
+
+        return array_values($snapshots);
     }
 
     public function getCachedTicker(Instrument $instrument): ?MarketSnapshot
     {
         return Cache::remember(
             $this->cacheKey($instrument),
-            self::CACHE_TTL_SECONDS,
+            (int) config('market_data.cache_ttl_seconds', 60),
             fn () => MarketSnapshot::query()
                 ->where('instrument_id', $instrument->id)
                 ->where('provider', $this->provider->name())
@@ -72,7 +83,11 @@ class MarketSnapshotCache
             ],
         );
 
-        Cache::put($this->cacheKey($instrument), $snapshot, self::CACHE_TTL_SECONDS);
+        Cache::put(
+            $this->cacheKey($instrument),
+            $snapshot,
+            (int) config('market_data.cache_ttl_seconds', 60),
+        );
 
         return $snapshot;
     }

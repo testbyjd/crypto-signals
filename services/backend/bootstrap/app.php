@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Market\Exceptions\MarketDataUnavailableException;
 use App\Http\Middleware\AuthenticateInstallation;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -20,6 +21,19 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->render(function (MarketDataUnavailableException $exception, Request $request) {
+            if (! $request->expectsJson()) {
+                return null;
+            }
+
+            return response()->json([
+                'error' => [
+                    'code' => 'MARKET_DATA_UNAVAILABLE',
+                    'message' => $exception->getMessage(),
+                ],
+            ], 503);
+        });
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
