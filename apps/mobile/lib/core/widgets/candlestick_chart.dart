@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../data/models/enums.dart';
 import '../../data/models/models.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
@@ -87,6 +88,8 @@ class _CandlestickChartState extends State<CandlestickChart> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        EntryZoneChartLabel(signal: widget.signal),
+        const SizedBox(height: 7),
         LayoutBuilder(
           builder: (context, constraints) {
             return GestureDetector(
@@ -151,6 +154,9 @@ class _CandlestickChartState extends State<CandlestickChart> {
                   height: widget.height,
                   width: double.infinity,
                   child: CustomPaint(
+                    // Keyed so tests can target the plot itself rather than
+                    // any CustomPaint in the subtree.
+                    key: const ValueKey('candlestick-plot'),
                     painter: _CandlestickPainter(
                       candles: visible,
                       signal: widget.signal,
@@ -220,6 +226,48 @@ class _CandlestickChartState extends State<CandlestickChart> {
         'selected ${formatLocalTimestamp(selected.timestamp)}, '
         'open ${selected.open}, high ${selected.high}, low ${selected.low}, close ${selected.close}, '
         'volume ${selected.volume}.';
+  }
+}
+
+/// A reserved responsive lane keeps the entry label outside every painted
+/// candle, axis, marker, and overlay. The lane grows with text scaling and
+/// wraps long high-precision ranges instead of painting through the plot.
+class EntryZoneChartLabel extends StatelessWidget {
+  const EntryZoneChartLabel({super.key, required this.signal});
+
+  final SignalSummary signal;
+
+  @override
+  Widget build(BuildContext context) {
+    final alignRight = signal.direction == SignalDirection.short;
+    return Semantics(
+      label: 'Entry zone ${signal.entryZoneLabel}',
+      child: Align(
+        alignment: alignRight ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          key: const ValueKey('entry-zone-chart-label'),
+          constraints: const BoxConstraints(maxWidth: 300),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+          decoration: BoxDecoration(
+            color: AppColors.brandPrimary.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: AppColors.brandTealBright.withValues(alpha: 0.55),
+            ),
+          ),
+          child: Text(
+            'ENTRY ${signal.entryMin}–${signal.entryMax}',
+            softWrap: true,
+            style: const TextStyle(
+              color: AppColors.brandTealBright,
+              fontSize: 9,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.25,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -371,14 +419,6 @@ class _CandlestickPainter extends CustomPainter {
       ..strokeWidth = 1;
     canvas.drawLine(zone.topLeft, zone.topRight, boundary);
     canvas.drawLine(zone.bottomLeft, zone.bottomRight, boundary);
-    _paintText(
-      canvas,
-      'ENTRY ${signal.entryMin}–${signal.entryMax}',
-      Offset(chart.left + 4, ((top + bottom) / 2) - 7),
-      AppColors.brandTealBright,
-      fontSize: 8,
-      weight: FontWeight.w900,
-    );
   }
 
   void _paintCandles(

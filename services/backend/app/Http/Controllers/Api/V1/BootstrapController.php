@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Domain\Market\Contracts\MarketDataProvider;
+use App\Domain\Market\CanonicalMarketSnapshotService;
 use App\Http\Controllers\Controller;
 use App\Models\DailyBrief;
 use App\Support\LegalUrls;
@@ -10,9 +10,9 @@ use Illuminate\Http\JsonResponse;
 
 class BootstrapController extends Controller
 {
-    public function __invoke(MarketDataProvider $provider): JsonResponse
+    public function __invoke(CanonicalMarketSnapshotService $marketSnapshots): JsonResponse
     {
-        $health = $provider->health();
+        $marketData = $marketSnapshots->providerState();
         $brief = DailyBrief::query()
             ->whereNotNull('published_at')
             ->orderByDesc('brief_date')
@@ -34,11 +34,12 @@ class BootstrapController extends Controller
                     'risk' => ['low', 'medium', 'high'],
                 ],
                 'marketDataHealth' => [
-                    'status' => $health->healthy ? 'healthy' : 'degraded',
-                    'provider' => $health->provider,
-                    'lastSuccessAt' => $health->lastSuccessAt?->utc()->toIso8601String(),
-                    'message' => $health->message,
+                    'status' => $marketData['freshness'] === 'fresh' ? 'healthy' : 'degraded',
+                    'provider' => $marketData['provider'],
+                    'lastSuccessAt' => $marketData['asOf'],
+                    'message' => $marketData['message'],
                 ],
+                'marketData' => $marketData,
                 'dailyBrief' => $brief ? [
                     'date' => $brief->brief_date->toDateString(),
                     'marketState' => $brief->market_state->value,

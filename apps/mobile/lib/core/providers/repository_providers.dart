@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -51,6 +52,7 @@ class DataSourceModeNotifier extends StateNotifier<DataSourceMode> {
   static const _key = 'data_source_mode';
 
   static DataSourceMode _loadMode(SharedPreferences prefs) {
+    if (kReleaseMode) return DataSourceMode.api;
     final raw = prefs.getString(_key);
     if (raw == null) {
       return DataSourceMode.api;
@@ -62,6 +64,9 @@ class DataSourceModeNotifier extends StateNotifier<DataSourceMode> {
   }
 
   Future<void> setMode(DataSourceMode mode) async {
+    if (kReleaseMode && mode == DataSourceMode.fixture) {
+      throw StateError('Local fixture providers cannot run in production builds.');
+    }
     await _prefs.setString(_key, mode.name);
     state = mode;
   }
@@ -79,6 +84,7 @@ final signalsRepositoryProvider = Provider<SignalsRepository>((ref) {
     fixtureRepository: ref.watch(fixtureRepositoryProvider),
     apiRepository: ref.watch(apiSignalsRepositoryProvider),
     useFixtures: () {
+      if (kReleaseMode) return false;
       final mode = ref.read(dataSourceModeProvider);
       if (mode == DataSourceMode.fixture) {
         return true;
@@ -94,6 +100,14 @@ final homeDataProvider = FutureProvider<HomeData>((ref) async {
     await Future<void>.delayed(const Duration(milliseconds: 800));
   }
   return ref.read(signalsRepositoryProvider).fetchHome(scenario: scenario);
+});
+
+final marketDataStateProvider = FutureProvider<MarketDataState>((ref) async {
+  final scenario = ref.watch(fixtureScenarioProvider);
+  ref.watch(dataSourceModeProvider);
+  return ref
+      .read(signalsRepositoryProvider)
+      .fetchMarketDataState(scenario: scenario);
 });
 
 final performanceProvider = FutureProvider.family<PerformanceMetrics, String>(

@@ -21,6 +21,13 @@ class DelegatingSignalsRepository implements SignalsRepository {
       _useFixtures() ? _fixtureRepository : _apiRepository;
 
   @override
+  Future<MarketDataState> fetchMarketDataState({
+    FixtureScenario scenario = FixtureScenario.normal,
+  }) {
+    return _active.fetchMarketDataState(scenario: scenario);
+  }
+
+  @override
   Future<HomeData> fetchHome({FixtureScenario scenario = FixtureScenario.normal}) {
     return _active.fetchHome(scenario: scenario);
   }

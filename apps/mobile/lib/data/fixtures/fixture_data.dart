@@ -1,8 +1,22 @@
+import 'dart:math' as math;
+
 import '../models/enums.dart';
 import '../models/models.dart';
 
 /// Fixed UTC reference time for deterministic fixtures and tests.
 final DateTime fixtureReferenceTime = DateTime.utc(2026, 8, 22, 8, 5);
+
+const String fixtureMarketProvider = 'mobile-fixture-development';
+
+const MarketDataState fixtureMarketDataState = MarketDataState(
+  provider: fixtureMarketProvider,
+  source: 'fixture',
+  mode: 'development',
+  developmentData: true,
+  freshness: ServiceHealth.healthy,
+  asOf: null,
+  message: 'Deterministic local fixtures are active; values are not production market data.',
+);
 
 Instrument _btcInstrument({MarketType type = MarketType.futures}) => Instrument(
       symbol: 'BTCUSDT',
@@ -27,6 +41,33 @@ Instrument _solInstrument() => const Instrument(
       baseAsset: 'SOL',
       quoteAsset: 'USDT',
     );
+
+MarketSnapshot fixtureMarketSnapshotFor(
+  Instrument instrument, {
+  String timeframe = 'QUOTE',
+  CandleFreshness freshness = CandleFreshness.fresh,
+}) {
+  final (price, asOf) = switch (instrument.symbol) {
+    'BTCUSDT' => ('61500.00', DateTime.utc(2026, 8, 22, 8, 4)),
+    'ETHUSDT' => ('3440.00', DateTime.utc(2026, 8, 22, 8, 3)),
+    'SOLUSDT' => ('179.80', DateTime.utc(2026, 8, 22, 8, 2)),
+    'LINKUSDT' => ('14.82', DateTime.utc(2026, 8, 22, 8, 1)),
+    'AVAXUSDT' => ('35.20', DateTime.utc(2026, 8, 22, 8, 1)),
+    _ => ('100.00', fixtureReferenceTime),
+  };
+
+  return MarketSnapshot(
+    provider: fixtureMarketProvider,
+    source: 'fixture',
+    symbol: instrument.symbol,
+    exchange: instrument.exchange,
+    timeframe: timeframe.toUpperCase(),
+    price: price,
+    asOf: asOf,
+    freshness: freshness,
+    developmentData: true,
+  );
+}
 
 final List<SignalSummary> fixtureSignalSummaries = [
   SignalSummary(
@@ -154,8 +195,10 @@ final Map<String, SignalDetail> fixtureSignalDetails = {
       ),
     ],
     revisions: const [],
-    currentPrice: '62180.00',
-    priceUpdatedAt: DateTime.utc(2026, 8, 22, 8, 4),
+    marketSnapshot: fixtureMarketSnapshotFor(
+      fixtureSignalSummaries[0].instrument,
+      timeframe: fixtureSignalSummaries[0].timeframe,
+    ),
     methodologyVersion: '1.0',
     originalEntryMin: '61200.00',
     originalEntryMax: '61800.00',
@@ -179,8 +222,10 @@ final Map<String, SignalDetail> fixtureSignalDetails = {
       ),
     ],
     revisions: const [],
-    currentPrice: '3405.50',
-    priceUpdatedAt: DateTime.utc(2026, 8, 22, 8, 3),
+    marketSnapshot: fixtureMarketSnapshotFor(
+      fixtureSignalSummaries[1].instrument,
+      timeframe: fixtureSignalSummaries[1].timeframe,
+    ),
     methodologyVersion: '1.0',
     originalEntryMin: '3420.00',
     originalEntryMax: '3460.00',
@@ -203,8 +248,10 @@ final Map<String, SignalDetail> fixtureSignalDetails = {
       ),
     ],
     revisions: const [],
-    currentPrice: '179.80',
-    priceUpdatedAt: DateTime.utc(2026, 8, 22, 8, 2),
+    marketSnapshot: fixtureMarketSnapshotFor(
+      fixtureSignalSummaries[2].instrument,
+      timeframe: fixtureSignalSummaries[2].timeframe,
+    ),
     methodologyVersion: '1.0',
     originalEntryMin: '178.50',
     originalEntryMax: '181.20',
@@ -244,8 +291,10 @@ final Map<String, SignalDetail> fixtureSignalDetails = {
       ),
     ],
     revisions: const [],
-    currentPrice: '62800.00',
-    priceUpdatedAt: DateTime.utc(2026, 8, 22, 8, 0),
+    marketSnapshot: fixtureMarketSnapshotFor(
+      fixtureSignalSummaries[3].instrument,
+      timeframe: fixtureSignalSummaries[3].timeframe,
+    ),
     methodologyVersion: '1.0',
     originalEntryMin: '60500.00',
     originalEntryMax: '60800.00',
@@ -288,8 +337,10 @@ final Map<String, SignalDetail> fixtureSignalDetails = {
         publishedAt: DateTime.utc(2026, 8, 17, 9, 0),
       ),
     ],
-    currentPrice: '3405.50',
-    priceUpdatedAt: DateTime.utc(2026, 8, 22, 8, 0),
+    marketSnapshot: fixtureMarketSnapshotFor(
+      fixtureSignalSummaries[4].instrument,
+      timeframe: fixtureSignalSummaries[4].timeframe,
+    ),
     methodologyVersion: '1.0',
     originalEntryMin: '3180.00',
     originalEntryMax: '3220.00',
@@ -318,8 +369,10 @@ final Map<String, SignalDetail> fixtureSignalDetails = {
       ),
     ],
     revisions: const [],
-    currentPrice: '179.80',
-    priceUpdatedAt: DateTime.utc(2026, 8, 22, 8, 0),
+    marketSnapshot: fixtureMarketSnapshotFor(
+      fixtureSignalSummaries[5].instrument,
+      timeframe: fixtureSignalSummaries[5].timeframe,
+    ),
     methodologyVersion: '1.0',
     originalEntryMin: '195.00',
     originalEntryMax: '198.00',
@@ -350,6 +403,9 @@ SignalCandleSeries buildFixtureSignalCandles(
       fetchedAt: null,
       cachedAt: null,
       message: 'No fixture candle range exists for this signal.',
+      marketSnapshot: null,
+      reconciliationStatus: 'unavailable',
+      reconciliationReason: 'No fixture quote or candle range exists for this signal.',
     );
   }
 
@@ -416,18 +472,37 @@ SignalCandleSeries buildFixtureSignalCandles(
       ? fixtureReferenceTime.subtract(const Duration(minutes: 45))
       : fixtureReferenceTime;
   final last = candles.isEmpty ? null : candles.last;
+  final snapshot = fixtureMarketSnapshotFor(
+    detail.summary.instrument,
+    timeframe: detail.summary.timeframe,
+    freshness: stale ? CandleFreshness.stale : CandleFreshness.fresh,
+  );
+  if (last != null) {
+    final quote = double.parse(snapshot.price);
+    final open = double.parse(last.open);
+    final high = double.parse(last.high);
+    final low = double.parse(last.low);
+    candles[candles.length - 1] = OhlcvCandle(
+      timestamp: last.timestamp,
+      open: last.open,
+      high: math.max(math.max(open, quote), high).toStringAsFixed(2),
+      low: math.min(math.min(open, quote), low).toStringAsFixed(2),
+      close: snapshot.price,
+      volume: last.volume,
+    );
+  }
 
   return SignalCandleSeries(
     candles: candles,
     interval: intervalLabel,
-    lastPrice: last?.close,
-    lastPriceAt: last?.timestamp,
+    lastPrice: snapshot.price,
+    lastPriceAt: snapshot.asOf,
     available: candles.isNotEmpty,
     complete: candles.isNotEmpty,
     expectedCandleCount: candles.length,
     missingCandleCount: 0,
     gaps: const [],
-    provider: 'mobile-fixture-development',
+    provider: fixtureMarketProvider,
     developmentProvider: true,
     freshness: stale ? CandleFreshness.stale : CandleFreshness.fresh,
     source: scenario == FixtureScenario.offline ? 'device_cache' : 'fixture',
@@ -436,29 +511,28 @@ SignalCandleSeries buildFixtureSignalCandles(
     message: stale
         ? 'Deterministic development fixture; the candle range is stale.'
         : 'Deterministic development fixture; this is not production market data.',
+    marketSnapshot: snapshot,
+    reconciliationStatus: candles.isEmpty ? 'unavailable' : 'matched',
+    reconciliationReason: candles.isEmpty
+        ? 'No latest candle is available to compare with the header quote.'
+        : 'The development quote matches the latest $intervalLabel candle close; the candle timestamp is its interval open.',
   );
 }
 
 final List<Ticker> fixtureTickers = [
   Ticker(
-    symbol: 'BTCUSDT',
-    price: '62180.00',
+    marketSnapshot: fixtureMarketSnapshotFor(_btcInstrument()),
     changePercent24h: '+1.82',
-    updatedAt: DateTime.utc(2026, 8, 22, 8, 4),
     volume24h: '28450123456.78',
   ),
   Ticker(
-    symbol: 'ETHUSDT',
-    price: '3405.50',
+    marketSnapshot: fixtureMarketSnapshotFor(_ethInstrument()),
     changePercent24h: '-0.44',
-    updatedAt: DateTime.utc(2026, 8, 22, 8, 3),
     volume24h: '14890765432.10',
   ),
   Ticker(
-    symbol: 'SOLUSDT',
-    price: '179.80',
+    marketSnapshot: fixtureMarketSnapshotFor(_solInstrument()),
     changePercent24h: '+3.15',
-    updatedAt: DateTime.utc(2026, 8, 22, 8, 2),
     volume24h: '3987654321.09',
   ),
 ];
@@ -506,7 +580,7 @@ final List<WatchlistItem> fixtureWatchlist = [
   WatchlistItem(
     symbol: 'BTCUSDT',
     pairLabel: 'BTC/USDT',
-    price: '62180.00',
+    price: '61500.00',
     changePercent24h: '+1.82',
     updatedAt: DateTime.utc(2026, 8, 22, 8, 4),
     volume24h: '28450123456.78',
@@ -516,7 +590,7 @@ final List<WatchlistItem> fixtureWatchlist = [
   WatchlistItem(
     symbol: 'ETHUSDT',
     pairLabel: 'ETH/USDT',
-    price: '3405.50',
+    price: '3440.00',
     changePercent24h: '-0.44',
     updatedAt: DateTime.utc(2026, 8, 22, 8, 3),
     volume24h: '14890765432.10',
@@ -748,14 +822,30 @@ HomeData buildFixtureHome({FixtureScenario scenario = FixtureScenario.normal}) {
     dailyBrief: fixtureDailyBrief,
     recentOutcomes: fixtureRecentOutcomes,
     watchlistMovers: fixtureWatchlist.take(3).map((w) {
+      final instrument = fixtureSearchableInstruments.firstWhere(
+        (candidate) => candidate.symbol == w.symbol,
+      );
       return Ticker(
-        symbol: w.symbol,
-        price: w.price,
+        marketSnapshot: fixtureMarketSnapshotFor(instrument),
         changePercent24h: w.changePercent24h,
-        updatedAt: w.updatedAt,
         volume24h: w.volume24h,
       );
     }).toList(),
+    marketData: MarketDataState(
+      provider: fixtureMarketProvider,
+      source: scenario == FixtureScenario.offline ? 'device_cache' : 'fixture',
+      mode: 'development',
+      developmentData: true,
+      freshness: switch (scenario) {
+        FixtureScenario.offline => ServiceHealth.offline,
+        FixtureScenario.stale => ServiceHealth.stale,
+        _ => ServiceHealth.healthy,
+      },
+      asOf: scenario == FixtureScenario.stale
+          ? DateTime.utc(2026, 8, 22, 7, 30)
+          : DateTime.utc(2026, 8, 22, 8, 4),
+      message: 'Deterministic local fixtures are active; values are not production market data.',
+    ),
   );
 }
 

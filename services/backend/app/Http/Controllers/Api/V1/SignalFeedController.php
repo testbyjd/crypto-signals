@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Domain\Market\CanonicalMarketSnapshotService;
 use App\Domain\Shared\Enums\SignalStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\SignalDetailResource;
@@ -12,8 +13,10 @@ use Illuminate\Http\Request;
 
 class SignalFeedController extends Controller
 {
-    public function index(Request $request): JsonResponse
-    {
+    public function index(
+        Request $request,
+        CanonicalMarketSnapshotService $marketSnapshots,
+    ): JsonResponse {
         $query = Signal::query()
             ->with(['instrument.exchange', 'targets'])
             ->whereNot('status', SignalStatus::Draft);
@@ -53,22 +56,27 @@ class SignalFeedController extends Controller
                 'serverTime' => now()->utc()->toIso8601String(),
                 'nextCursor' => $paginator->nextCursor()?->encode(),
                 'prevCursor' => $paginator->previousCursor()?->encode(),
+                'marketData' => $marketSnapshots->providerState(),
             ],
         ]);
     }
 
-    public function show(string $publicSlug): JsonResponse
-    {
+    public function show(
+        string $publicSlug,
+        CanonicalMarketSnapshotService $marketSnapshots,
+    ): JsonResponse {
         $signal = Signal::query()
             ->with(['instrument.exchange', 'targets', 'events'])
             ->where('public_slug', $publicSlug)
             ->whereNot('status', SignalStatus::Draft)
             ->firstOrFail();
+        $marketSnapshot = $marketSnapshots->refresh($signal->instrument, $signal->timeframe);
 
         return response()->json([
-            'data' => new SignalDetailResource($signal),
+            'data' => new SignalDetailResource($signal, $marketSnapshot),
             'meta' => [
                 'serverTime' => now()->utc()->toIso8601String(),
+                'marketData' => $marketSnapshots->providerState(),
             ],
         ]);
     }

@@ -3,7 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/providers/app_providers.dart';
+import '../core/providers/repository_providers.dart';
 import '../core/theme/app_theme.dart';
+import '../core/widgets/common_widgets.dart';
+import '../data/fixtures/fixture_data.dart';
+import '../data/models/enums.dart';
+import '../data/repositories/signals_repository.dart';
 import 'router.dart';
 
 class CryptoSignalsApp extends ConsumerWidget {
@@ -12,6 +17,12 @@ class CryptoSignalsApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
+    final marketDataAsync = ref.watch(marketDataStateProvider);
+    final fixtureActive = ref.watch(dataSourceModeProvider) ==
+            DataSourceMode.fixture ||
+        ref.watch(fixtureScenarioProvider) != FixtureScenario.normal;
+    final marketData = marketDataAsync.asData?.value ??
+        (fixtureActive ? fixtureMarketDataState : null);
 
     return MaterialApp.router(
       title: 'Crypto Signals - Impax24',
@@ -21,10 +32,23 @@ class CryptoSignalsApp extends ConsumerWidget {
       // Android can request up to 2x text. The dense market layouts hold
       // together to about 1.6x; beyond that cards and bars start clipping, and
       // clipped numbers are worse for the user than slightly smaller ones.
-      builder: (context, child) => MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.6,
-        child: child ?? const SizedBox.shrink(),
-      ),
+      builder: (context, child) {
+        final app = child ?? const SizedBox.shrink();
+        return MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.6,
+          child: marketData?.developmentData == true
+              ? Column(
+                  children: [
+                    SafeArea(
+                      bottom: false,
+                      child: DevelopmentDataIndicator(state: marketData!),
+                    ),
+                    Expanded(child: app),
+                  ],
+                )
+              : app,
+        );
+      },
     );
   }
 }

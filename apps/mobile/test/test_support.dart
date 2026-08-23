@@ -10,6 +10,9 @@ List<Override> testProviderOverrides({
   SignalCandleSeries? candleSeries,
 }) {
   return [
+    marketDataStateProvider.overrideWith(
+      (ref) async => buildFixtureHome(scenario: scenario).marketData,
+    ),
     homeDataProvider.overrideWith((ref) async {
       if (scenario == FixtureScenario.error) {
         throw Exception('Unable to load home data in fixture mode.');

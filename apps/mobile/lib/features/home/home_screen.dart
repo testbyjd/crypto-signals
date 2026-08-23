@@ -29,7 +29,10 @@ class HomeScreen extends ConsumerWidget {
         title: const BrandLockup(),
         actions: [
           homeAsync.maybeWhen(
-            data: (home) => FreshnessBadge(health: home.serviceHealth),
+            data: (home) => FreshnessBadge(
+              health: home.serviceHealth,
+              developmentData: home.marketData.developmentData,
+            ),
             orElse: () => const SizedBox.shrink(),
           ),
           IconButton(

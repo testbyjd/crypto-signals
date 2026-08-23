@@ -59,22 +59,29 @@ class SignalDetailScreen extends ConsumerWidget {
             );
           }
 
-          final summary = detail.summary;
+          final candleSnapshot = candlesAsync.asData?.value.marketSnapshot;
+          final reconciledDetail = candleSnapshot == null
+              ? detail
+              : detail.withMarketSnapshot(candleSnapshot);
+          final summary = reconciledDetail.summary;
           final legal = legalAsync.asData?.value;
-          final riskReward = setupRiskReward(summary, detail.targets);
-          final tp1 = detail.targets.isEmpty ? summary.nearestTarget : detail.targets.first.price;
+          final riskReward = setupRiskReward(summary, reconciledDetail.targets);
+          final tp1 = reconciledDetail.targets.isEmpty
+              ? summary.nearestTarget
+              : reconciledDetail.targets.first.price;
           final potentialGain = setupPotentialPercent(signal: summary, price: tp1);
           final potentialLoss = setupPotentialPercent(signal: summary, price: summary.stopLoss);
-          final observedPrices = detail.events
+          final observedPrices = reconciledDetail.events
               .map((event) => event.marketPrice)
               .whereType<String>()
               .toList();
-          final latestEventAt = detail.events.isEmpty
+          final latestEventAt = reconciledDetail.events.isEmpty
               ? null
-              : detail.events
+              : reconciledDetail.events
                   .map((event) => event.occurredAt)
                   .reduce((latest, value) => value.isAfter(latest) ? value : latest);
-          final hasCurrentSnapshot = latestEventAt == null || detail.priceUpdatedAt.isAfter(latestEventAt);
+          final hasCurrentSnapshot = latestEventAt == null ||
+              reconciledDetail.priceUpdatedAt.isAfter(latestEventAt);
 
           return RefreshIndicator(
             color: AppColors.brandPrimary,
@@ -89,7 +96,10 @@ class SignalDetailScreen extends ConsumerWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
               children: [
-                _SignalHero(detail: detail, hasCurrentSnapshot: hasCurrentSnapshot),
+                _SignalHero(
+                  detail: reconciledDetail,
+                  hasCurrentSnapshot: hasCurrentSnapshot,
+                ),
                 const SectionHeader(title: 'Setup levels'),
                 AppCard(
                   semanticLabel:
@@ -102,11 +112,13 @@ class SignalDetailScreen extends ConsumerWidget {
                   child: Column(
                     children: [
                       _SignalMarketChart(
-                        detail: detail,
+                        detail: reconciledDetail,
                         candlesAsync: candlesAsync,
                         observedPrices: observedPrices,
                         hasCurrentSnapshot: hasCurrentSnapshot,
-                        height: MediaQuery.sizeOf(context).height < 820 ? 258 : 302,
+                        // The entry-zone label now occupies its own lane above
+                        // the plot, so the card needs the extra room for it.
+                        height: MediaQuery.sizeOf(context).height < 820 ? 244 : 292,
                       ),
                       const SizedBox(height: 13),
                       _SetupMetrics(
@@ -120,12 +132,13 @@ class SignalDetailScreen extends ConsumerWidget {
                   ),
                 ),
                 const SectionHeader(title: 'Published setup'),
-                _PublishedSnapshot(detail: detail),
+                _PublishedSnapshot(detail: reconciledDetail),
                 const SectionHeader(title: 'Targets'),
-                _TargetsCard(targets: detail.targets),
+                _TargetsCard(targets: reconciledDetail.targets),
                 const SectionHeader(title: 'Rationale'),
                 AppCard(
-                  semanticLabel: 'Published rationale, ${detail.rationale}',
+                  semanticLabel:
+                      'Published rationale, ${reconciledDetail.rationale}',
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -133,7 +146,7 @@ class SignalDetailScreen extends ConsumerWidget {
                       const SizedBox(width: 11),
                       Expanded(
                         child: Text(
-                          detail.rationale,
+                          reconciledDetail.rationale,
                           style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AppColors.textSecondary),
                         ),
                       ),
@@ -143,20 +156,22 @@ class SignalDetailScreen extends ConsumerWidget {
                 const SectionHeader(title: 'Lifecycle timeline'),
                 AppCard(
                   semanticLabel:
-                      'Lifecycle timeline with ${detail.events.length} events',
+                      'Lifecycle timeline with ${reconciledDetail.events.length} events',
                   child: Column(
                     children: [
-                      for (var index = 0; index < detail.events.length; index++)
+                      for (var index = 0;
+                          index < reconciledDetail.events.length;
+                          index++)
                         _TimelineEvent(
-                          event: detail.events[index],
-                          isLast: index == detail.events.length - 1,
+                          event: reconciledDetail.events[index],
+                          isLast: index == reconciledDetail.events.length - 1,
                         ),
                     ],
                   ),
                 ),
-                if (detail.revisions.isNotEmpty) ...[
+                if (reconciledDetail.revisions.isNotEmpty) ...[
                   const SectionHeader(title: 'Published revisions'),
-                  ...detail.revisions.map(
+                  ...reconciledDetail.revisions.map(
                     (revision) => Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: _RevisionCard(revision: revision),
@@ -166,7 +181,7 @@ class SignalDetailScreen extends ConsumerWidget {
                 const SectionHeader(title: 'Transparency'),
                 AppCard(
                   semanticLabel:
-                      'Transparency, methodology version ${detail.methodologyVersion}',
+                      'Transparency, methodology version ${reconciledDetail.methodologyVersion}',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -174,7 +189,10 @@ class SignalDetailScreen extends ConsumerWidget {
                         children: [
                           const Icon(Icons.lock_clock_outlined, color: AppColors.brandTealBright, size: 19),
                           const SizedBox(width: 9),
-                          Text('Methodology v${detail.methodologyVersion}', style: Theme.of(context).textTheme.titleMedium),
+                          Text(
+                            'Methodology v${reconciledDetail.methodologyVersion}',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
                         ],
                       ),
                       const SizedBox(height: 9),
@@ -351,9 +369,11 @@ class _MarketDataNotice extends StatelessWidget {
         (series.fetchedAt == null
             ? 'Provider ${series.provider}'
             : 'Provider ${series.provider} · updated ${formatRelativeAge(series.fetchedAt!)}');
-    final detail = series.lastPriceAt == null
-        ? providerDetail
-        : '$providerDetail · last candle ${formatLocalTimestamp(series.lastPriceAt!)}';
+    final timestampDetail = series.lastPriceAt == null
+        ? ''
+        : ' · quote ${formatLocalTimestamp(series.lastPriceAt!)}';
+    final detail = '$providerDetail · ${series.reconciliationReason}'
+        '$timestampDetail';
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),

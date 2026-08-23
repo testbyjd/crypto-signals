@@ -46,6 +46,11 @@ class SignalCandleEndpointTest extends TestCase
 
             $this->assertCount(3, $batch->candles, "Interval {$interval} must return every requested candle.");
             $this->assertNotSame('', $batch->candles[0]->volume);
+            $this->assertSame(
+                $provider->getTicker($instrument)->lastPrice,
+                $batch->candles[array_key_last($batch->candles)]->close,
+                "Interval {$interval} must end at its development quote snapshot.",
+            );
         }
     }
 

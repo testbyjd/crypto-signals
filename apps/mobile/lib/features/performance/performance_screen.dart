@@ -252,7 +252,8 @@ class _RangeSelector extends StatelessWidget {
                   borderRadius: BorderRadius.circular(11),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 160),
-                    height: 40,
+                    // Scales with the label so the range chips do not clip.
+                    height: 40 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       gradient: selected == range.$1 ? AppGradients.brand : null,

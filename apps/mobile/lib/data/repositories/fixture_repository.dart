@@ -9,6 +9,13 @@ class FixtureRepository implements SignalsRepository {
   const FixtureRepository();
 
   @override
+  Future<MarketDataState> fetchMarketDataState({
+    FixtureScenario scenario = FixtureScenario.normal,
+  }) async {
+    return buildFixtureHome(scenario: scenario).marketData;
+  }
+
+  @override
   Future<HomeData> fetchHome({FixtureScenario scenario = FixtureScenario.normal}) async {
     await _simulateLatency(scenario);
     if (scenario == FixtureScenario.error) {
@@ -88,13 +95,16 @@ class FixtureRepository implements SignalsRepository {
     return fixtureWatchlist
         .where((item) => normalized.contains(item.symbol))
         .map(
-          (item) => Ticker(
-            symbol: item.symbol,
-            price: item.price,
-            changePercent24h: item.changePercent24h,
-            updatedAt: item.updatedAt,
-            volume24h: item.volume24h,
-          ),
+          (item) {
+            final instrument = fixtureSearchableInstruments.firstWhere(
+              (candidate) => candidate.symbol == item.symbol,
+            );
+            return Ticker(
+              marketSnapshot: fixtureMarketSnapshotFor(instrument),
+              changePercent24h: item.changePercent24h,
+              volume24h: item.volume24h,
+            );
+          },
         )
         .toList(growable: false);
   }

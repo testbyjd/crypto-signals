@@ -82,11 +82,57 @@ SignalEventType parseSignalEventType(String? value) {
 
 ServiceHealth parseServiceHealth(String? status) {
   return switch ((status ?? '').toLowerCase()) {
-    'healthy' => ServiceHealth.healthy,
+    'healthy' || 'fresh' => ServiceHealth.healthy,
     'degraded' || 'delayed' => ServiceHealth.delayed,
+    'stale' => ServiceHealth.stale,
     'offline' || 'unavailable' => ServiceHealth.offline,
     _ => ServiceHealth.delayed,
   };
+}
+
+CandleFreshness parseCandleFreshness(String? status) {
+  return switch ((status ?? '').toLowerCase()) {
+    'fresh' => CandleFreshness.fresh,
+    'stale' => CandleFreshness.stale,
+    _ => CandleFreshness.unavailable,
+  };
+}
+
+MarketSnapshot mapMarketSnapshot(
+  Map<String, dynamic> json, {
+  required String fallbackSymbol,
+  required String fallbackExchange,
+  required String fallbackTimeframe,
+  required String fallbackPrice,
+  required DateTime fallbackAsOf,
+}) {
+  return MarketSnapshot(
+    provider: json['provider'] as String? ?? 'unknown',
+    source: json['source'] as String? ?? 'unknown',
+    symbol: json['symbol'] as String? ?? fallbackSymbol,
+    exchange: json['exchange'] as String? ?? fallbackExchange,
+    timeframe: json['timeframe'] as String? ?? fallbackTimeframe,
+    price: json['price'] as String? ?? fallbackPrice,
+    asOf: parseUtcTimestamp(json['asOf'] as String?, fallback: fallbackAsOf),
+    freshness: parseCandleFreshness(json['freshness'] as String?),
+    developmentData: json['developmentData'] as bool? ?? false,
+  );
+}
+
+MarketDataState mapMarketDataState(
+  Map<String, dynamic> json, {
+  bool fromCache = false,
+}) {
+  final rawFreshness = parseServiceHealth(json['freshness'] as String?);
+  return MarketDataState(
+    provider: json['provider'] as String? ?? 'unknown',
+    source: fromCache ? 'device_cache' : (json['source'] as String? ?? 'unknown'),
+    mode: json['mode'] as String? ?? 'production',
+    developmentData: json['developmentData'] as bool? ?? false,
+    freshness: fromCache ? ServiceHealth.offline : rawFreshness,
+    asOf: parseNullableUtcTimestamp(json['asOf']),
+    message: json['message'] as String?,
+  );
 }
 
 ServiceHealth deriveMarketFreshness({
@@ -191,6 +237,12 @@ SignalDetail mapSignalDetail(Map<String, dynamic> json) {
   }
   final apiCurrentPrice = json['currentPrice'] as String?;
   final apiPriceUpdatedAt = json['priceUpdatedAt'] as String?;
+  final fallbackPrice = apiCurrentPrice ?? latestPricedEvent?.marketPrice ?? summary.entryMin;
+  final fallbackAsOf = parseUtcTimestamp(
+    apiPriceUpdatedAt,
+    fallback: latestPricedEvent?.occurredAt ?? summary.publishedAt,
+  );
+  final snapshotJson = json['marketSnapshot'] as Map<String, dynamic>? ?? const {};
 
   return SignalDetail(
     summary: summary,
@@ -198,13 +250,13 @@ SignalDetail mapSignalDetail(Map<String, dynamic> json) {
     rationale: json['rationale'] as String? ?? '',
     events: events,
     revisions: const [],
-    // The current API contract does not always provide a live price. Never
-    // substitute TP1 (the old fallback): use the latest recorded market event
-    // and its real timestamp so the UI can label it as recorded rather than live.
-    currentPrice: apiCurrentPrice ?? latestPricedEvent?.marketPrice ?? summary.entryMin,
-    priceUpdatedAt: parseUtcTimestamp(
-      apiPriceUpdatedAt,
-      fallback: latestPricedEvent?.occurredAt ?? summary.publishedAt,
+    marketSnapshot: mapMarketSnapshot(
+      snapshotJson,
+      fallbackSymbol: summary.instrument.symbol,
+      fallbackExchange: summary.instrument.exchange,
+      fallbackTimeframe: summary.timeframe,
+      fallbackPrice: fallbackPrice,
+      fallbackAsOf: fallbackAsOf,
     ),
     methodologyVersion: json['methodologyVersion'] as String? ?? '1.0',
     originalEntryMin: summary.entryMin,
@@ -241,11 +293,25 @@ SignalCandleSeries mapSignalCandleSeries(Map<String, dynamic> envelope) {
         ),
       )
       .toList(growable: false);
-  final freshnessStatus = switch (freshness['status']) {
-    'fresh' => CandleFreshness.fresh,
-    'stale' => CandleFreshness.stale,
-    _ => CandleFreshness.unavailable,
-  };
+  final freshnessStatus = parseCandleFreshness(freshness['status'] as String?);
+  final reconciliation =
+      meta['priceReconciliation'] as Map<String, dynamic>? ?? const {};
+  final fallbackPrice = data['lastPrice'] as String? ??
+      (candles.isEmpty ? '0' : candles.last.close);
+  final fallbackAsOf = parseNullableUtcTimestamp(data['lastPriceAt']) ??
+      (candles.isEmpty ? DateTime.now().toUtc() : candles.last.timestamp);
+  final snapshotJson =
+      data['marketSnapshot'] as Map<String, dynamic>? ?? const {};
+  final snapshot = snapshotJson.isEmpty
+      ? null
+      : mapMarketSnapshot(
+          snapshotJson,
+          fallbackSymbol: data['symbol'] as String? ?? '',
+          fallbackExchange: data['exchange'] as String? ?? '',
+          fallbackTimeframe: data['timeframe'] as String? ?? '',
+          fallbackPrice: fallbackPrice,
+          fallbackAsOf: fallbackAsOf,
+        );
 
   return SignalCandleSeries(
     candles: candles,
@@ -264,17 +330,30 @@ SignalCandleSeries mapSignalCandleSeries(Map<String, dynamic> envelope) {
     fetchedAt: parseNullableUtcTimestamp(freshness['fetchedAt']),
     cachedAt: parseNullableUtcTimestamp(freshness['cachedAt']),
     message: meta['message'] as String?,
+    marketSnapshot: snapshot,
+    reconciliationStatus:
+        reconciliation['status'] as String? ?? 'unavailable',
+    reconciliationReason: reconciliation['reason'] as String? ??
+        'The quote and latest candle timestamps are shown separately.',
   );
 }
 
 Ticker mapTicker(Map<String, dynamic> json) {
+  final price = json['lastPrice'] as String? ?? json['price'] as String? ?? '0';
+  final asOf = parseUtcTimestamp(
+    json['cachedAt'] as String? ?? json['updatedAt'] as String?,
+  );
+  final snapshotJson = json['marketSnapshot'] as Map<String, dynamic>? ?? const {};
   return Ticker(
-    symbol: json['symbol'] as String? ?? '',
-    price: json['lastPrice'] as String? ?? json['price'] as String? ?? '0',
-    changePercent24h: json['changePercent24h'] as String? ?? '0.00',
-    updatedAt: parseUtcTimestamp(
-      json['cachedAt'] as String? ?? json['updatedAt'] as String?,
+    marketSnapshot: mapMarketSnapshot(
+      snapshotJson,
+      fallbackSymbol: json['symbol'] as String? ?? '',
+      fallbackExchange: json['exchange'] as String? ?? 'Exchange',
+      fallbackTimeframe: 'QUOTE',
+      fallbackPrice: price,
+      fallbackAsOf: asOf,
     ),
+    changePercent24h: json['changePercent24h'] as String? ?? '0.00',
     volume24h: json['volume24h'] as String?,
   );
 }
@@ -503,8 +582,20 @@ HomeData mapHomeData({
   DateTime? serverTime,
 }) {
   final marketHealth = bootstrapJson['marketDataHealth'] as Map<String, dynamic>? ?? {};
-  final providerHealth = parseServiceHealth(marketHealth['status'] as String?);
-
+  final marketDataJson =
+      bootstrapJson['marketData'] as Map<String, dynamic>? ?? {
+        'provider': marketHealth['provider'],
+        'source': 'provider',
+        'mode': 'production',
+        'developmentData': false,
+        'freshness': marketHealth['status'],
+        'asOf': marketHealth['lastSuccessAt'],
+        'message': marketHealth['message'],
+      };
+  final marketDataState = mapMarketDataState(
+    marketDataJson,
+    fromCache: fromCache,
+  );
   final marketPulse = (homeJson['marketPulse'] as List<dynamic>? ?? [])
       .whereType<Map<String, dynamic>>()
       .map(mapTicker)
@@ -524,15 +615,10 @@ HomeData mapHomeData({
     cacheTimestamps['marketData'] as String? ??
         marketHealth['lastSuccessAt'] as String?,
   );
-  final health = deriveMarketFreshness(
-    providerHealth: providerHealth,
-    updatedAt: marketUpdatedAt,
-    serverTime: serverTime ?? DateTime.now().toUtc(),
-    fromCache: fromCache,
-  );
+  final health = marketDataState.freshness;
   final message = fromCache
       ? 'Showing cached data while offline. Live prices and new setups may be stale.'
-      : (marketHealth['message'] as String? ??
+      : (marketDataState.message ?? marketHealth['message'] as String? ??
           switch (health) {
             ServiceHealth.healthy => 'Market data is current.',
             ServiceHealth.delayed =>
@@ -563,5 +649,6 @@ HomeData mapHomeData({
     dailyBrief: briefData,
     recentOutcomes: recentOutcomes,
     watchlistMovers: watchlistMovers,
+    marketData: marketDataState,
   );
 }

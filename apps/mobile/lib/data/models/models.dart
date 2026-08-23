@@ -107,8 +107,7 @@ class SignalDetail {
     required this.rationale,
     required this.events,
     required this.revisions,
-    required this.currentPrice,
-    required this.priceUpdatedAt,
+    required this.marketSnapshot,
     required this.methodologyVersion,
     required this.originalEntryMin,
     required this.originalEntryMax,
@@ -120,12 +119,72 @@ class SignalDetail {
   final String rationale;
   final List<SignalEvent> events;
   final List<SignalRevision> revisions;
-  final String currentPrice;
-  final DateTime priceUpdatedAt;
+  final MarketSnapshot marketSnapshot;
+  String get currentPrice => marketSnapshot.price;
+  DateTime get priceUpdatedAt => marketSnapshot.asOf;
   final String methodologyVersion;
   final String originalEntryMin;
   final String originalEntryMax;
   final String originalStopLoss;
+
+  SignalDetail withMarketSnapshot(MarketSnapshot snapshot) {
+    return SignalDetail(
+      summary: summary,
+      targets: targets,
+      rationale: rationale,
+      events: events,
+      revisions: revisions,
+      marketSnapshot: snapshot,
+      methodologyVersion: methodologyVersion,
+      originalEntryMin: originalEntryMin,
+      originalEntryMax: originalEntryMax,
+      originalStopLoss: originalStopLoss,
+    );
+  }
+}
+
+class MarketSnapshot {
+  const MarketSnapshot({
+    required this.provider,
+    required this.source,
+    required this.symbol,
+    required this.exchange,
+    required this.timeframe,
+    required this.price,
+    required this.asOf,
+    required this.freshness,
+    required this.developmentData,
+  });
+
+  final String provider;
+  final String source;
+  final String symbol;
+  final String exchange;
+  final String timeframe;
+  final String price;
+  final DateTime asOf;
+  final CandleFreshness freshness;
+  final bool developmentData;
+}
+
+class MarketDataState {
+  const MarketDataState({
+    required this.provider,
+    required this.source,
+    required this.mode,
+    required this.developmentData,
+    required this.freshness,
+    required this.asOf,
+    required this.message,
+  });
+
+  final String provider;
+  final String source;
+  final String mode;
+  final bool developmentData;
+  final ServiceHealth freshness;
+  final DateTime? asOf;
+  final String? message;
 }
 
 class OhlcvCandle {
@@ -176,6 +235,9 @@ class SignalCandleSeries {
     required this.fetchedAt,
     required this.cachedAt,
     required this.message,
+    required this.marketSnapshot,
+    required this.reconciliationStatus,
+    required this.reconciliationReason,
   });
 
   final List<OhlcvCandle> candles;
@@ -194,6 +256,9 @@ class SignalCandleSeries {
   final DateTime? fetchedAt;
   final DateTime? cachedAt;
   final String? message;
+  final MarketSnapshot? marketSnapshot;
+  final String reconciliationStatus;
+  final String reconciliationReason;
 
   bool get canRenderCandles {
     if (!available ||
@@ -268,23 +333,25 @@ class SignalCandleSeries {
       message: complete
           ? 'Network unavailable. Showing the last complete cached candle range.'
           : 'Network unavailable. The cached candle range is incomplete and will not be charted.',
+      marketSnapshot: marketSnapshot,
+      reconciliationStatus: reconciliationStatus,
+      reconciliationReason: reconciliationReason,
     );
   }
 }
 
 class Ticker {
   const Ticker({
-    required this.symbol,
-    required this.price,
+    required this.marketSnapshot,
     required this.changePercent24h,
-    required this.updatedAt,
     this.volume24h,
   });
 
-  final String symbol;
-  final String price;
+  final MarketSnapshot marketSnapshot;
+  String get symbol => marketSnapshot.symbol;
+  String get price => marketSnapshot.price;
   final String changePercent24h;
-  final DateTime updatedAt;
+  DateTime get updatedAt => marketSnapshot.asOf;
   final String? volume24h;
 }
 
@@ -469,6 +536,7 @@ class HomeData {
     required this.dailyBrief,
     required this.recentOutcomes,
     required this.watchlistMovers,
+    required this.marketData,
   });
 
   final ServiceHealth serviceHealth;
@@ -480,6 +548,7 @@ class HomeData {
   final DailyBrief dailyBrief;
   final List<ClosedSignalOutcome> recentOutcomes;
   final List<Ticker> watchlistMovers;
+  final MarketDataState marketData;
 }
 
 class LegalContent {

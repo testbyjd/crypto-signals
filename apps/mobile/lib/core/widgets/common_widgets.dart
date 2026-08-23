@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/models/enums.dart';
+import '../../data/models/models.dart';
 import '../theme/app_theme.dart';
 
 class CenteredContent extends StatelessWidget {
@@ -334,9 +335,14 @@ class StatusBadge extends StatelessWidget {
 enum BadgeTone { positive, negative, caution, neutral, brand, magenta }
 
 class FreshnessBadge extends StatelessWidget {
-  const FreshnessBadge({super.key, required this.health});
+  const FreshnessBadge({
+    super.key,
+    required this.health,
+    this.developmentData = false,
+  });
 
   final ServiceHealth health;
+  final bool developmentData;
 
   @override
   Widget build(BuildContext context) {
@@ -352,9 +358,57 @@ class FreshnessBadge extends StatelessWidget {
       ServiceHealth.offline => BadgeTone.neutral,
     };
     return StatusBadge(
-      label: health.label.toUpperCase(),
+      label: developmentData && health == ServiceHealth.healthy
+          ? 'DEV · LIVE'
+          : health.label.toUpperCase(),
       icon: icon,
       tone: tone,
+    );
+  }
+}
+
+class DevelopmentDataIndicator extends StatelessWidget {
+  const DevelopmentDataIndicator({super.key, required this.state});
+
+  final MarketDataState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final freshness = state.freshness.label.toUpperCase();
+    return Semantics(
+      container: true,
+      label:
+          'Development data. Provider ${state.provider}. Freshness $freshness.',
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        color: AppColors.caution.withValues(alpha: 0.16),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.science_outlined,
+              size: 16,
+              color: AppColors.caution,
+            ),
+            const SizedBox(width: 7),
+            Flexible(
+              child: Text(
+                'DEVELOPMENT DATA · $freshness · ${state.provider}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: AppColors.caution,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.65,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -434,7 +488,10 @@ class LoadingSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    // Fixed-height placeholder blocks can exceed a short viewport, and a
+    // loading state must never be the thing that overflows. Scrolling keeps it
+    // safe on small screens without changing how it looks.
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         children: List.generate(lines, (index) {

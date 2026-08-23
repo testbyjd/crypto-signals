@@ -242,7 +242,20 @@ A chart library is needed. Constraints:
 If nothing suitable fits, draw the chart with `CustomPainter` rather than
 pulling in a heavy SDK.
 
-## 10. Definition of done for the first pass
+## 10. Accessibility text scaling limit
+
+The application clamps text scaling at the root to a maximum of **1.6x**. This
+is an application-level 1.6x limit and must not be reported as 2x text-scaling
+support. The widget tests intentionally continue to request 2x from Android and
+assert that no layout overflows occur; under that test input, the application
+still renders text at its documented 1.6x maximum.
+
+- Do not describe the current implementation as 2x support.
+- Keep the 2x OS-request/no-overflow regression tests.
+- Any future increase above 1.6x requires layout validation before this limit
+  and the root clamp are changed together.
+
+## 11. Definition of done for the first pass
 
 - the five screens above are implemented and run against the live API
 - `flutter analyze` is clean and the Flutter test suite passes

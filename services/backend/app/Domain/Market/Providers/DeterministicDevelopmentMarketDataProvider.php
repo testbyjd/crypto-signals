@@ -93,7 +93,12 @@ final class DeterministicDevelopmentMarketDataProvider implements MarketDataProv
             $upperWick = (($slot * 7 + $symbolSeed) % 38) + 12;
             $lowerWick = (($slot * 11 + $symbolSeed) % 38) + 12;
             $openCents = max(1, $baseCents + $openOffset * $movementUnit);
-            $closeCents = max(1, $openCents + $closeOffset * $movementUnit);
+            // The current development candle is part of the same deterministic
+            // snapshot as the ticker. Its close must therefore end at the
+            // quoted price instead of an unrelated pseudo-random value.
+            $closeCents = $cursor->equalTo($end)
+                ? $baseCents
+                : max(1, $openCents + $closeOffset * $movementUnit);
             $highCents = max($openCents, $closeCents) + $upperWick * $movementUnit;
             $lowCents = max(1, min($openCents, $closeCents) - $lowerWick * $movementUnit);
             $volumeHundredths = 50_000 + (($slot * 31 + $symbolSeed) % 900_000);

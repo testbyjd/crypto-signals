@@ -97,6 +97,20 @@ void main() {
       fetchedAt: DateTime.utc(2026, 8, 22, 8),
       cachedAt: DateTime.utc(2026, 8, 22, 8),
       message: 'Missing candle was not filled.',
+      marketSnapshot: MarketSnapshot(
+        provider: 'test-provider',
+        source: 'provider',
+        symbol: 'BTCUSDT',
+        exchange: 'Binance',
+        timeframe: '4H',
+        price: '61500.00',
+        asOf: DateTime.utc(2026, 8, 22, 8),
+        freshness: CandleFreshness.fresh,
+        developmentData: false,
+      ),
+      reconciliationStatus: 'quote_newer_than_candle',
+      reconciliationReason:
+          'The header quote is newer than the latest candle close.',
     );
 
     await tester.pumpWidget(

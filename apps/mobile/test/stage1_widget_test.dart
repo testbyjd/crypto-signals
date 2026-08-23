@@ -54,10 +54,14 @@ void main() {
       await pumpTestApp(tester);
 
       expect(find.text('Market state'), findsOneWidget);
+      expect(find.textContaining('DEVELOPMENT DATA'), findsOneWidget);
+      expect(find.textContaining('DEV · LIVE'), findsOneWidget);
+      expect(find.text('LIVE'), findsNothing);
 
       await tester.tap(find.byIcon(Icons.list_alt_outlined));
       await settleAsyncContent(tester);
       expect(find.textContaining('Search pair'), findsOneWidget);
+      expect(find.textContaining('DEVELOPMENT DATA'), findsOneWidget);
 
       await tester.tap(find.byIcon(Icons.insights_outlined));
       await settleAsyncContent(tester);
@@ -73,6 +77,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.star_outline));
       await settleAsyncContent(tester);
       expect(find.text('BTC/USDT'), findsWidgets);
+      expect(find.textContaining('DEVELOPMENT DATA'), findsOneWidget);
 
       await tester.tap(find.byIcon(Icons.settings_outlined));
       await settleAsyncContent(tester);
@@ -89,6 +94,7 @@ void main() {
 
       expect(find.text('Signal detail'), findsOneWidget);
       expect(find.text('Setup levels'), findsOneWidget);
+      expect(find.textContaining('DEVELOPMENT DATA'), findsOneWidget);
     });
   });
 

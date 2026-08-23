@@ -62,6 +62,7 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
                   child: freshnessAsync.when(
                     data: (home) => FreshnessBadge(
                       health: home.serviceHealth,
+                      developmentData: home.marketData.developmentData,
                     ),
                     loading: () => const SizedBox.shrink(),
                     error: (_, __) => const FreshnessBadge(

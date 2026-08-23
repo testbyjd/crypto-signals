@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -48,12 +49,14 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
           const _SectionTitle('Data source'),
-          ...DataSourceMode.values.map(
+          ...DataSourceMode.values
+              .where((mode) => !kReleaseMode || mode == DataSourceMode.api)
+              .map(
             (mode) => ListTile(
               title: Text(mode.label),
               subtitle: Text(
                 mode == DataSourceMode.api
-                    ? 'Reads live API responses with local cache fallback.'
+                    ? 'Reads server API responses with local cache fallback.'
                     : 'Uses local fixture data for UI preview and tests.',
               ),
               trailing: dataSource == mode
@@ -277,10 +280,12 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   void _invalidateData(WidgetRef ref) {
+    ref.invalidate(marketDataStateProvider);
     ref.invalidate(homeDataProvider);
     ref.invalidate(performanceProvider);
     ref.invalidate(signalsFeedProvider);
     ref.invalidate(legalContentProvider);
+    ref.invalidate(watchlistMarketItemsProvider);
   }
 
   void _openLegal(BuildContext context, String title, String url) {

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -50,6 +51,7 @@ class FixtureScenarioNotifier extends StateNotifier<FixtureScenario> {
   final SharedPreferences _prefs;
 
   static FixtureScenario _loadScenario(SharedPreferences prefs) {
+    if (kReleaseMode) return FixtureScenario.normal;
     final raw = prefs.getString(_fixtureScenarioKey);
     if (raw == null) return FixtureScenario.normal;
     return FixtureScenario.values.firstWhere(
@@ -59,6 +61,9 @@ class FixtureScenarioNotifier extends StateNotifier<FixtureScenario> {
   }
 
   Future<void> setScenario(FixtureScenario scenario) async {
+    if (kReleaseMode && scenario != FixtureScenario.normal) {
+      throw StateError('Fixture scenarios cannot run in production builds.');
+    }
     await _prefs.setString(_fixtureScenarioKey, scenario.name);
     state = scenario;
   }

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Market\CandleInterval;
+use App\Domain\Market\CanonicalMarketSnapshotService;
+use App\Domain\Market\Contracts\CanonicalMarketSnapshot;
 use App\Domain\Market\OhlcMarketDataResult;
 use App\Domain\Market\OhlcMarketDataService;
 use App\Domain\Shared\Enums\SignalStatus;
@@ -18,6 +20,7 @@ final class SignalCandleController extends Controller
         Request $request,
         string $publicSlug,
         OhlcMarketDataService $marketData,
+        CanonicalMarketSnapshotService $marketSnapshots,
     ): JsonResponse {
         $signal = Signal::query()
             ->with('instrument.exchange')
@@ -27,7 +30,7 @@ final class SignalCandleController extends Controller
 
         $interval = CandleInterval::forTimeframe($signal->timeframe);
         if ($interval === null) {
-            return $this->unsupportedTimeframeResponse($signal);
+            return $this->unsupportedTimeframeResponse($signal, $marketSnapshots);
         }
 
         $range = $this->resolveRange($request, $signal, $interval);
@@ -37,8 +40,17 @@ final class SignalCandleController extends Controller
         [$from, $to] = $range;
 
         $result = $marketData->getCandles($signal->instrument, $interval, $from, $to);
+        $marketSnapshot = $marketSnapshots->refresh($signal->instrument, $signal->timeframe);
 
-        return $this->responseFor($signal, $interval, $from, $to, $result);
+        return $this->responseFor(
+            $signal,
+            $interval,
+            $from,
+            $to,
+            $result,
+            $marketSnapshot,
+            $marketSnapshots->providerState(),
+        );
     }
 
     /**
@@ -92,6 +104,8 @@ final class SignalCandleController extends Controller
         CarbonImmutable $from,
         CarbonImmutable $to,
         OhlcMarketDataResult $result,
+        CanonicalMarketSnapshot $marketSnapshot,
+        array $providerState,
     ): JsonResponse {
         $first = $result->candles[0] ?? null;
         $last = $result->candles === [] ? null : $result->candles[array_key_last($result->candles)];
@@ -104,10 +118,9 @@ final class SignalCandleController extends Controller
                 'marketType' => $signal->instrument->market_type?->value,
                 'timeframe' => $signal->timeframe,
                 'interval' => $interval,
-                'lastPrice' => $last?->close,
-                'lastPriceAt' => $last
-                    ? CarbonImmutable::instance($last->openTime)->utc()->toIso8601String()
-                    : null,
+                'lastPrice' => $marketSnapshot->price,
+                'lastPriceAt' => $marketSnapshot->asOf->toIso8601String(),
+                'marketSnapshot' => $marketSnapshot->toArray(),
                 'candles' => array_map(fn ($candle) => [
                     'timestamp' => CarbonImmutable::instance($candle->openTime)->utc()->toIso8601String(),
                     'open' => $candle->open,
@@ -155,12 +168,68 @@ final class SignalCandleController extends Controller
                 ],
                 'failureCode' => $result->failureCode,
                 'message' => $result->message,
+                'marketData' => $providerState,
+                'priceReconciliation' => $this->priceReconciliation(
+                    $marketSnapshot,
+                    $result,
+                    $last,
+                    $interval,
+                ),
             ],
         ]);
     }
 
-    private function unsupportedTimeframeResponse(Signal $signal): JsonResponse
-    {
+    /** @return array<string, mixed> */
+    private function priceReconciliation(
+        CanonicalMarketSnapshot $snapshot,
+        OhlcMarketDataResult $result,
+        mixed $lastCandle,
+        string $interval,
+    ): array {
+        if ($lastCandle === null) {
+            return [
+                'status' => 'unavailable',
+                'quotePrice' => $snapshot->price,
+                'quoteAsOf' => $snapshot->asOf->toIso8601String(),
+                'candleClose' => null,
+                'candleOpenAt' => null,
+                'sameProvider' => $snapshot->provider === $result->provider,
+                'quoteSource' => $snapshot->source,
+                'candleSource' => $result->source,
+                'sameSource' => $snapshot->source === $result->source,
+                'reason' => 'No latest candle is available to compare with the header quote.',
+            ];
+        }
+
+        $matches = bccomp($snapshot->price, $lastCandle->close, 8) === 0;
+        $candleOpenAt = CarbonImmutable::instance($lastCandle->openTime)->utc();
+        $sameSource = $snapshot->source === $result->source;
+        $reason = ! $sameSource
+            ? "The header quote comes from {$snapshot->source} while the latest {$interval} candle range comes from {$result->source}; their values and timestamps are shown separately."
+            : ($matches
+                ? "The header quote matches the latest {$interval} candle close; the candle timestamp is its interval open."
+                : "The header quote is newer than the latest {$interval} candle close, so their values and timestamps are shown separately.");
+
+        return [
+            'status' => $matches ? 'matched' : 'quote_newer_than_candle',
+            'quotePrice' => $snapshot->price,
+            'quoteAsOf' => $snapshot->asOf->toIso8601String(),
+            'candleClose' => $lastCandle->close,
+            'candleOpenAt' => $candleOpenAt->toIso8601String(),
+            'sameProvider' => $snapshot->provider === $result->provider,
+            'quoteSource' => $snapshot->source,
+            'candleSource' => $result->source,
+            'sameSource' => $sameSource,
+            'reason' => $reason,
+        ];
+    }
+
+    private function unsupportedTimeframeResponse(
+        Signal $signal,
+        CanonicalMarketSnapshotService $marketSnapshots,
+    ): JsonResponse {
+        $snapshot = $marketSnapshots->refresh($signal->instrument, $signal->timeframe);
+
         return response()->json([
             'data' => [
                 'symbol' => $signal->instrument->symbol,
@@ -168,8 +237,9 @@ final class SignalCandleController extends Controller
                 'marketType' => $signal->instrument->market_type?->value,
                 'timeframe' => $signal->timeframe,
                 'interval' => null,
-                'lastPrice' => null,
-                'lastPriceAt' => null,
+                'lastPrice' => $snapshot->price,
+                'lastPriceAt' => $snapshot->asOf->toIso8601String(),
+                'marketSnapshot' => $snapshot->toArray(),
                 'candles' => [],
             ],
             'meta' => [
@@ -200,6 +270,19 @@ final class SignalCandleController extends Controller
                 ],
                 'failureCode' => 'UNSUPPORTED_TIMEFRAME',
                 'message' => 'This signal timeframe is not supported for candles. No substitute interval was used.',
+                'marketData' => $marketSnapshots->providerState(),
+                'priceReconciliation' => [
+                    'status' => 'unavailable',
+                    'quotePrice' => $snapshot->price,
+                    'quoteAsOf' => $snapshot->asOf->toIso8601String(),
+                    'candleClose' => null,
+                    'candleOpenAt' => null,
+                    'sameProvider' => false,
+                    'quoteSource' => $snapshot->source,
+                    'candleSource' => 'none',
+                    'sameSource' => false,
+                    'reason' => 'This timeframe has no candle series to compare with the header quote.',
+                ],
             ],
         ]);
     }

@@ -108,7 +108,9 @@ paths:
         Returns only provider-supplied candles for the signal's exact instrument
         and timeframe. Missing candles are never interpolated and are reported in
         completeness metadata. The built-in offline provider identifies itself as
-        development-only and cannot run in production.
+        development-only, anchors its latest candle to the canonical quote snapshot,
+        and cannot run in production. Price reconciliation metadata explains any
+        difference between the header quote and the latest interval candle.
       operationId: getSignalCandles
       tags: [Public, Market Data]
       parameters:
@@ -348,6 +350,74 @@ components:
         prevCursor:
           type: string
           nullable: true
+    MarketMeta:
+      allOf:
+        - $ref: '#/components/schemas/Meta'
+        - type: object
+          required: [marketData]
+          properties:
+            marketData:
+              $ref: '#/components/schemas/MarketDataState'
+    MarketDataState:
+      type: object
+      required: [provider, source, mode, developmentData, freshness, asOf, message]
+      properties:
+        provider:
+          type: string
+        source:
+          type: string
+          enum: [provider, cache, stale_cache, none]
+        mode:
+          type: string
+          enum: [development, production]
+        developmentData:
+          type: boolean
+        freshness:
+          type: string
+          enum: [fresh, stale, unavailable]
+        asOf:
+          type: string
+          format: date-time
+          nullable: true
+        message:
+          type: string
+          nullable: true
+    MarketSnapshot:
+      type: object
+      description: Canonical point-in-time price contract used by every public price surface.
+      required:
+        - provider
+        - source
+        - symbol
+        - exchange
+        - timeframe
+        - price
+        - asOf
+        - freshness
+        - developmentData
+      properties:
+        provider:
+          type: string
+        source:
+          type: string
+          enum: [provider, cache, stale_cache]
+        symbol:
+          type: string
+        exchange:
+          type: string
+        timeframe:
+          type: string
+          description: QUOTE for point-in-time ticker surfaces, otherwise the signal timeframe.
+        price:
+          type: string
+        asOf:
+          type: string
+          format: date-time
+        freshness:
+          type: string
+          enum: [fresh, stale]
+        developmentData:
+          type: boolean
     HealthResponse:
       type: object
       required: [status, serverTime]
@@ -370,6 +440,7 @@ components:
             - legalUrls
             - supportedFilters
             - marketDataHealth
+            - marketData
           properties:
             appName:
               type: string
@@ -402,6 +473,8 @@ components:
                 message:
                   type: string
                   nullable: true
+            marketData:
+              $ref: '#/components/schemas/MarketDataState'
             dailyBrief:
               type: object
               nullable: true
@@ -421,9 +494,11 @@ components:
               type: array
               items:
                 type: object
-                required: [symbol]
+                required: [symbol, exchange, lastPrice, cachedAt, marketSnapshot]
                 properties:
                   symbol:
+                    type: string
+                  exchange:
                     type: string
                   lastPrice:
                     type: string
@@ -438,6 +513,8 @@ components:
                     type: string
                     format: date-time
                     nullable: true
+                  marketSnapshot:
+                    $ref: '#/components/schemas/MarketSnapshot'
             activeSignals:
               type: array
               items:
@@ -449,7 +526,7 @@ components:
             cacheTimestamps:
               type: object
         meta:
-          $ref: '#/components/schemas/Meta'
+          $ref: '#/components/schemas/MarketMeta'
     SignalFeedResponse:
       type: object
       required: [data, meta]
@@ -459,7 +536,7 @@ components:
           items:
             $ref: '#/components/schemas/SignalSummary'
         meta:
-          $ref: '#/components/schemas/Meta'
+          $ref: '#/components/schemas/MarketMeta'
     SignalDetailEnvelope:
       type: object
       required: [data, meta]
@@ -467,7 +544,7 @@ components:
         data:
           $ref: '#/components/schemas/SignalDetail'
         meta:
-          $ref: '#/components/schemas/Meta'
+          $ref: '#/components/schemas/MarketMeta'
     SignalCandleResponse:
       type: object
       required: [data, meta]
@@ -482,6 +559,7 @@ components:
             - interval
             - lastPrice
             - lastPriceAt
+            - marketSnapshot
             - candles
           properties:
             symbol:
@@ -506,6 +584,8 @@ components:
               type: string
               format: date-time
               nullable: true
+            marketSnapshot:
+              $ref: '#/components/schemas/MarketSnapshot'
             candles:
               type: array
               description: Provider-supplied candles only; absent intervals remain absent.
@@ -543,6 +623,8 @@ components:
         - completeness
         - failureCode
         - message
+        - marketData
+        - priceReconciliation
       properties:
         serverTime:
           type: string
@@ -566,6 +648,49 @@ components:
         message:
           type: string
           nullable: true
+        marketData:
+          $ref: '#/components/schemas/MarketDataState'
+        priceReconciliation:
+          $ref: '#/components/schemas/PriceReconciliation'
+    PriceReconciliation:
+      type: object
+      required:
+        - status
+        - quotePrice
+        - quoteAsOf
+        - candleClose
+        - candleOpenAt
+        - sameProvider
+        - quoteSource
+        - candleSource
+        - sameSource
+        - reason
+      properties:
+        status:
+          type: string
+          enum: [matched, quote_newer_than_candle, unavailable]
+        quotePrice:
+          type: string
+        quoteAsOf:
+          type: string
+          format: date-time
+        candleClose:
+          type: string
+          nullable: true
+        candleOpenAt:
+          type: string
+          format: date-time
+          nullable: true
+        sameProvider:
+          type: boolean
+        quoteSource:
+          type: string
+        candleSource:
+          type: string
+        sameSource:
+          type: boolean
+        reason:
+          type: string
     CandleFreshness:
       type: object
       required: [status, source, fetchedAt, cachedAt, ageSeconds, maxAgeSeconds]
@@ -721,7 +846,14 @@ components:
       allOf:
         - $ref: '#/components/schemas/SignalSummary'
         - type: object
-          required: [targets, rationale, events, methodologyVersion]
+          required:
+            - targets
+            - currentPrice
+            - priceUpdatedAt
+            - marketSnapshot
+            - rationale
+            - events
+            - methodologyVersion
           properties:
             targets:
               type: array
@@ -729,6 +861,13 @@ components:
                 $ref: '#/components/schemas/SignalTarget'
             rationale:
               type: string
+            currentPrice:
+              type: string
+            priceUpdatedAt:
+              type: string
+              format: date-time
+            marketSnapshot:
+              $ref: '#/components/schemas/MarketSnapshot'
             events:
               type: array
               items:
@@ -991,12 +1130,14 @@ components:
           items:
             $ref: '#/components/schemas/Ticker'
         meta:
-          $ref: '#/components/schemas/Meta'
+          $ref: '#/components/schemas/MarketMeta'
     Ticker:
       type: object
-      required: [symbol, lastPrice, cachedAt, provider]
+      required: [symbol, exchange, lastPrice, cachedAt, provider, marketSnapshot]
       properties:
         symbol:
+          type: string
+        exchange:
           type: string
         lastPrice:
           type: string
@@ -1017,6 +1158,8 @@ components:
           format: date-time
         provider:
           type: string
+        marketSnapshot:
+          $ref: '#/components/schemas/MarketSnapshot'
     DailyBriefResponse:
       type: object
       required: [data, meta]

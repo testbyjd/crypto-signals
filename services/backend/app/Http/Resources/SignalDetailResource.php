@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Domain\Market\Contracts\CanonicalMarketSnapshot;
 use App\Models\Signal;
 use App\Models\SignalEvent;
 use App\Models\SignalTarget;
@@ -11,6 +12,13 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /** @mixin Signal */
 class SignalDetailResource extends JsonResource
 {
+    public function __construct(
+        Signal $resource,
+        private readonly CanonicalMarketSnapshot $marketSnapshot,
+    ) {
+        parent::__construct($resource);
+    }
+
     public function toArray(Request $request): array
     {
         return [
@@ -46,6 +54,9 @@ class SignalDetailResource extends JsonResource
             'timeframe' => $this->timeframe,
             'publishedAt' => $this->published_at?->utc()->toIso8601String(),
             'expiresAt' => $this->expires_at->utc()->toIso8601String(),
+            'currentPrice' => $this->marketSnapshot->price,
+            'priceUpdatedAt' => $this->marketSnapshot->asOf->toIso8601String(),
+            'marketSnapshot' => $this->marketSnapshot->toArray(),
             'rationale' => $this->rationale,
             'events' => $this->events->map(fn (SignalEvent $event) => [
                 'id' => (string) $event->id,

@@ -2,7 +2,7 @@ import '../../data/models/enums.dart';
 import '../../data/models/models.dart';
 
 enum DataSourceMode {
-  api('Live API'),
+  api('Server API'),
   fixture('Local fixtures');
 
   const DataSourceMode(this.label);
@@ -11,6 +11,10 @@ enum DataSourceMode {
 }
 
 abstract class SignalsRepository {
+  Future<MarketDataState> fetchMarketDataState({
+    FixtureScenario scenario = FixtureScenario.normal,
+  });
+
   Future<HomeData> fetchHome({FixtureScenario scenario = FixtureScenario.normal});
 
   Future<List<SignalSummary>> fetchSignals({

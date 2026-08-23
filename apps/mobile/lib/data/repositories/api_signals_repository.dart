@@ -23,6 +23,28 @@ class ApiSignalsRepository implements SignalsRepository {
   static const _legalCacheKey = 'legal';
 
   @override
+  Future<MarketDataState> fetchMarketDataState({
+    FixtureScenario scenario = FixtureScenario.normal,
+  }) async {
+    try {
+      final envelope = await _apiClient.getJson('/bootstrap');
+      await _database.writeEntry(_bootstrapCacheKey, envelope);
+      final bootstrap = unwrapData(envelope);
+      final marketData = bootstrap['marketData'] as Map<String, dynamic>? ?? {};
+      return mapMarketDataState(marketData);
+    } catch (error) {
+      if (!isNetworkFailure(error)) rethrow;
+      final cached = await _database.readEntry(_bootstrapCacheKey);
+      if (cached == null) {
+        throw ApiException('Unable to determine the market-data source.', cause: error);
+      }
+      final bootstrap = unwrapData(cached);
+      final marketData = bootstrap['marketData'] as Map<String, dynamic>? ?? {};
+      return mapMarketDataState(marketData, fromCache: true);
+    }
+  }
+
+  @override
   Future<HomeData> fetchHome({FixtureScenario scenario = FixtureScenario.normal}) async {
     try {
       final bootstrapEnvelope = await _apiClient.getJson('/bootstrap');
