@@ -194,20 +194,13 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
           child: Text('WATCHLIST'),
         ),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: SizedBox(
-              width: 132,
-              child: FilledButton.icon(
-                onPressed: _openAddSheet,
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text('ADD PAIR'),
-                ),
-              ),
-            ),
+          IconButton(
+            onPressed: _openAddSheet,
+            tooltip: 'Add pair',
+            icon: const Icon(Icons.add_rounded),
           ),
+          const AppSettingsAction(),
+          const SizedBox(width: 6),
         ],
       ),
       body: itemsAsync.when(
@@ -289,150 +282,137 @@ class _MarketCard extends StatelessWidget {
     return AppCard(
       semanticLabel:
           '${item.pairLabel}, current price ${item.price}, 24 hour change $movementLabel percent, '
-          '24 hour volume ${formatCompactVolume(item.volume24h)}, '
-          'price alert ${item.alertEnabled ? 'on' : 'off'}',
-      gradient: AppGradients.surfaceGlow,
-      child: Column(
+          'price alert ${item.alertEnabled ? 'on' : 'off'}, updated ${formatRelativeAge(item.updatedAt)}. '
+          'Tap to configure the local price alert.',
+      onTap: onConfigureAlert,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      child: Row(
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              CoinAvatar(symbol: item.symbol, size: 46),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(item.pairLabel, style: Theme.of(context).textTheme.titleLarge),
-                    const SizedBox(height: 4),
-                    Text('Updated ${formatRelativeAge(item.updatedAt)}', style: Theme.of(context).textTheme.bodySmall),
-                  ],
-                ),
-              ),
-              PopupMenuButton<String>(
-                tooltip: 'Market actions',
-                color: AppColors.surfaceElevated,
-                onSelected: (value) {
-                  if (value == 'remove') onRemove();
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'remove', child: Text('Remove from watchlist')),
-                ],
-                icon: const Icon(Icons.more_horiz_rounded, color: AppColors.textMuted),
-              ),
-            ],
-          ),
-          const SizedBox(height: 17),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('CURRENT PRICE', style: TextStyle(color: AppColors.textMuted, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
-                    const SizedBox(height: 4),
-                    Text(item.price, style: const TextStyle(color: AppColors.textPrimary, fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: -0.5)),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Icon(
-                          positive
-                              ? Icons.arrow_upward_rounded
-                              : negative
-                                  ? Icons.arrow_downward_rounded
-                                  : Icons.horizontal_rule_rounded,
-                          color: color,
-                          size: 15,
-                        ),
-                        const SizedBox(width: 3),
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              '$movementLabel% 24H',
-                              style: TextStyle(
-                                color: color,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              // The sparkline is supporting detail; the signed number and arrow
-              // carry the meaning. Let it give up width at large text sizes
-              // rather than push the price column off the card.
-              Flexible(
-                child: ChangeTrend(
-                  change: item.changePercent24h,
-                  symbol: item.pairLabel,
-                  width: 125,
-                  height: 52,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(11),
-            decoration: BoxDecoration(
-              color: AppColors.backgroundRaised,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Row(
+          CoinAvatar(symbol: item.symbol, size: 34),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: LabelValue(
-                    label: '24h volume',
-                    value: formatCompactVolume(item.volume24h),
-                    icon: Icons.bar_chart_rounded,
-                  ),
+                Text(
+                  item.pairLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelLarge,
                 ),
-                Container(width: 1, height: 30, color: AppColors.border),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('PRICE ALERT', style: TextStyle(color: AppColors.textMuted, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(
-                            item.alertEnabled ? Icons.notifications_active_rounded : Icons.notifications_none_rounded,
-                            color: item.alertEnabled ? AppColors.brandTealBright : AppColors.textMuted,
-                            size: 16,
-                          ),
-                          const SizedBox(width: 5),
-                          Expanded(
-                            child: Text(
-                              item.alertEnabled ? 'ON · ${item.alertPrice ?? 'Set price'}' : 'OFF',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: item.alertEnabled ? AppColors.brandTealBright : AppColors.textSecondary,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    item.price,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
-                ),
-                IconButton(
-                  onPressed: onConfigureAlert,
-                  tooltip: 'Configure local price alert',
-                  icon: const Icon(Icons.tune_rounded, color: AppColors.textSecondary),
                 ),
               ],
+            ),
+          ),
+          SizedBox(
+            width: 57,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Icon(
+                  positive
+                      ? Icons.arrow_upward_rounded
+                      : negative
+                          ? Icons.arrow_downward_rounded
+                          : Icons.horizontal_rule_rounded,
+                  color: color,
+                  size: 14,
+                ),
+                const SizedBox(width: 2),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '$movementLabel%',
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          ChangeTrend(
+            change: item.changePercent24h,
+            symbol: item.pairLabel,
+            width: 48,
+            height: 28,
+          ),
+          SizedBox(
+            width: 36,
+            child: Tooltip(
+              message: item.alertEnabled
+                  ? 'Alert on at ${item.alertPrice ?? 'configured price'}'
+                  : 'Alert off',
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    item.alertEnabled
+                        ? Icons.notifications_active_rounded
+                        : Icons.notifications_none_rounded,
+                    color: item.alertEnabled
+                        ? AppColors.brandTealBright
+                        : AppColors.textMuted,
+                    size: 17,
+                  ),
+                  Text(
+                    item.alertEnabled ? 'ON' : 'OFF',
+                    style: TextStyle(
+                      color: item.alertEnabled
+                          ? AppColors.brandTealBright
+                          : AppColors.textMuted,
+                      fontSize: 7.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 36,
+            child: PopupMenuButton<String>(
+              tooltip: 'Watchlist actions',
+              color: AppColors.surfaceElevated,
+              padding: EdgeInsets.zero,
+              onSelected: (value) {
+                if (value == 'alert') onConfigureAlert();
+                if (value == 'remove') onRemove();
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'alert',
+                  child: Text('Configure alert'),
+                ),
+                PopupMenuItem(
+                  value: 'remove',
+                  child: Text('Remove from watchlist'),
+                ),
+              ],
+              icon: const Icon(
+                Icons.more_vert_rounded,
+                color: AppColors.textMuted,
+                size: 19,
+              ),
             ),
           ),
         ],

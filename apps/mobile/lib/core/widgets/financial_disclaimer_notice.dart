@@ -57,6 +57,81 @@ class FinancialDisclaimerNotice extends StatelessWidget {
   }
 }
 
+class CompactFinancialDisclaimerNotice extends StatelessWidget {
+  const CompactFinancialDisclaimerNotice({
+    super.key,
+    required this.disclaimer,
+  });
+
+  final String disclaimer;
+
+  Future<void> _showFullDisclaimer(BuildContext context) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+          child: FinancialDisclaimerNotice(disclaimer: disclaimer),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Final placement and wording remain subject to legal review. This compact
+    // primary-screen notice must never displace the latest setup or key levels.
+    return Semantics(
+      button: true,
+      label:
+          'Informational only. Not financial advice. Open full disclaimer.',
+      child: InkWell(
+        onTap: () => _showFullDisclaimer(context),
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: AppLayout.minTapTarget),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: AppColors.caution.withValues(alpha: 0.07),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: AppColors.caution.withValues(alpha: 0.32),
+            ),
+          ),
+          child: const Row(
+            children: [
+              Icon(
+                Icons.info_outline_rounded,
+                color: AppColors.caution,
+                size: 17,
+              ),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Informational only · Not financial advice',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.textMuted,
+                size: 19,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class ApiFinancialDisclaimerNotice extends ConsumerWidget {
   const ApiFinancialDisclaimerNotice({super.key});
 
@@ -81,6 +156,23 @@ class ApiFinancialDisclaimerNotice extends ConsumerWidget {
         ),
       ),
       error: (_, __) => const FinancialDisclaimerNotice(disclaimer: ''),
+    );
+  }
+}
+
+class ApiCompactFinancialDisclaimerNotice extends ConsumerWidget {
+  const ApiCompactFinancialDisclaimerNotice({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final legalAsync = ref.watch(legalContentProvider);
+
+    return legalAsync.when(
+      data: (legal) => CompactFinancialDisclaimerNotice(
+        disclaimer: legal.financialDisclaimer,
+      ),
+      loading: () => const CompactFinancialDisclaimerNotice(disclaimer: ''),
+      error: (_, __) => const CompactFinancialDisclaimerNotice(disclaimer: ''),
     );
   }
 }

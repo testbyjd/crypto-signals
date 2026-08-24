@@ -7,7 +7,6 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/financial_disclaimer_notice.dart';
-import '../../core/widgets/setup_chart.dart';
 import '../../core/widgets/signal_widgets.dart';
 import '../../data/models/enums.dart';
 import '../../data/models/models.dart';
@@ -18,10 +17,6 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final homeAsync = ref.watch(homeDataProvider);
-    final textScale = MediaQuery.textScalerOf(context).scale(1);
-    // The card's content scales with the text, so a flat +24px allowance was
-    // far short at large accessibility sizes and the strip clipped its cards.
-    final tickerStripHeight = 164.0 * textScale.clamp(1.0, 2.0);
 
     return Scaffold(
       appBar: AppBar(
@@ -36,15 +31,7 @@ class HomeScreen extends ConsumerWidget {
             ),
             orElse: () => const SizedBox.shrink(),
           ),
-          IconButton(
-            onPressed: () => context.go('/settings'),
-            tooltip: 'Notification settings',
-            icon: const Badge(
-              smallSize: 7,
-              backgroundColor: AppColors.brandMagenta,
-              child: Icon(Icons.notifications_none_rounded),
-            ),
-          ),
+          const AppSettingsAction(),
           const SizedBox(width: 7),
         ],
       ),
@@ -54,162 +41,85 @@ class HomeScreen extends ConsumerWidget {
           message: error.toString(),
           onRetry: () => ref.invalidate(homeDataProvider),
         ),
-        data: (home) => RefreshIndicator(
-          color: AppColors.brandPrimary,
-          onRefresh: () async => ref.invalidate(homeDataProvider),
-          child: ListView(
-            padding: const EdgeInsets.only(bottom: 30),
-            children: [
-              if (home.serviceHealth != ServiceHealth.healthy)
-                ServiceStatusBanner(health: home.serviceHealth, message: home.serviceMessage),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 17, 18, 0),
-                child: _MarketPulseHeader(home: home),
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                height: tickerStripHeight,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  itemCount: home.tickers.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 11),
-                  itemBuilder: (context, index) => SizedBox(
-                    width: 168,
-                    child: TickerChip(ticker: home.tickers[index]),
+        data: (home) {
+          final activeSignals = [...home.activeSignals]
+            ..sort((left, right) => right.publishedAt.compareTo(left.publishedAt));
+          return RefreshIndicator(
+            color: AppColors.brandPrimary,
+            onRefresh: () async => ref.invalidate(homeDataProvider),
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: 30),
+              children: [
+                if (home.serviceHealth != ServiceHealth.healthy)
+                  ServiceStatusBanner(
+                    health: home.serviceHealth,
+                    message: home.serviceMessage,
                   ),
-                ),
-              ),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(18, 14, 18, 0),
-                child: ApiFinancialDisclaimerNotice(),
-              ),
-              if (home.activeSignals.isNotEmpty) ...[
-                SectionHeader(
-                  title: 'Featured live setup',
-                  action: TextButton(
-                    onPressed: () => context.go('/signals'),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('View all'),
-                        SizedBox(width: 5),
-                        Icon(Icons.arrow_forward_rounded, size: 16),
-                      ],
+                if (activeSignals.isNotEmpty) ...[
+                  SectionHeader(
+                    title: 'Latest active signal',
+                    action: TextButton(
+                      onPressed: () => context.go('/signals'),
+                      child: const Text('View all'),
                     ),
                   ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    child: SignalCard(
+                      key: const Key('home-latest-signal'),
+                      signal: activeSignals.first,
+                      compact: true,
+                      onTap: () =>
+                          context.go('/signals/${activeSignals.first.slug}'),
+                    ),
+                  ),
+                  if (activeSignals.length > 1) ...[
+                    const SectionHeader(title: 'More active signals'),
+                    ...activeSignals.skip(1).map(
+                          (signal) => Padding(
+                            padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+                            child: SignalCard(
+                              signal: signal,
+                              compact: true,
+                              onTap: () =>
+                                  context.go('/signals/${signal.slug}'),
+                            ),
+                          ),
+                        ),
+                  ],
+                ] else ...[
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: EmptyStateView(
+                      title: 'No active setups right now',
+                      message:
+                          'Market updates and the transparent record remain available while new setups are prepared.',
+                      icon: Icons.radar_rounded,
+                    ),
+                  ),
+                ],
+                const SectionHeader(title: 'Market pulse'),
+                _CompactMarketStrip(home: home),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(18, 14, 18, 0),
+                  child: ApiCompactFinancialDisclaimerNotice(),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  child: _FeaturedSetup(
-                    signal: home.activeSignals.first,
-                    currentPrice: _priceFor(home.tickers, home.activeSignals.first),
-                    onTap: () => context.go('/signals/${home.activeSignals.first.slug}'),
-                  ),
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+                  child: _MoreMarketInsights(home: home),
                 ),
               ],
-              const SectionHeader(title: 'Active signals'),
-              if (home.activeSignals.isEmpty)
-                const EmptyStateView(
-                  title: 'No active setups right now',
-                  message:
-                      'Market pulse, daily brief, and recent outcomes remain available while new setups are prepared.',
-                  icon: Icons.radar_rounded,
-                )
-              else
-                ...home.activeSignals.skip(1).take(3).map(
-                      (signal) => Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 0, 18, 11),
-                        child: SignalCard(
-                          signal: signal,
-                          compact: true,
-                          onTap: () => context.go('/signals/${signal.slug}'),
-                        ),
-                      ),
-                    ),
-              const SectionHeader(title: "Today's performance"),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-                child: _TodayPerformance(home: home),
-              ),
-              const SectionHeader(title: 'Daily brief'),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-                child: AppCard(
-                  semanticLabel:
-                      'Daily brief, ${home.dailyBrief.title}, ${home.dailyBrief.summary}, '
-                      'published ${formatRelativeAge(home.dailyBrief.publishedAt)}',
-                  gradient: AppGradients.surfaceGlow,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: AppColors.brandMagenta.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(13),
-                        ),
-                        child: const Icon(Icons.auto_awesome, color: AppColors.brandMagentaBright, size: 21),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(home.dailyBrief.title, style: Theme.of(context).textTheme.titleMedium),
-                            const SizedBox(height: 7),
-                            Text(home.dailyBrief.summary),
-                            const SizedBox(height: 9),
-                            Text(
-                              'PUBLISHED ${formatRelativeAge(home.dailyBrief.publishedAt).toUpperCase()}',
-                              style: const TextStyle(
-                                color: AppColors.textMuted,
-                                fontSize: 9,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.75,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SectionHeader(title: 'Trending / watchlist movers'),
-              ...home.watchlistMovers.take(3).map(
-                    (ticker) => Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
-                      child: TickerChip(ticker: ticker, wide: true),
-                    ),
-                  ),
-              if (home.recentOutcomes.isNotEmpty) ...[
-                const SectionHeader(title: 'Recent outcomes'),
-                ...home.recentOutcomes.take(3).map(
-                      (outcome) => Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
-                        child: OutcomeChip(outcome: outcome),
-                      ),
-                    ),
-              ],
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
-
-  String _priceFor(List<Ticker> tickers, SignalSummary signal) {
-    for (final ticker in tickers) {
-      if (ticker.symbol == signal.instrument.symbol) return ticker.price;
-    }
-    return signal.entryMin;
-  }
 }
 
-class _MarketPulseHeader extends StatelessWidget {
-  const _MarketPulseHeader({required this.home});
+class _CompactMarketStrip extends StatelessWidget {
+  const _CompactMarketStrip({required this.home});
+
   final HomeData home;
 
   @override
@@ -220,130 +130,219 @@ class _MarketPulseHeader extends StatelessWidget {
       MarketState.volatile => AppColors.caution,
       MarketState.neutral => AppColors.textSecondary,
     };
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('MARKET PULSE', style: Theme.of(context).textTheme.displaySmall),
-              const SizedBox(height: 5),
-              Text(
-                'Updated ${formatRelativeAge(home.marketUpdatedAt)} · BTC, ETH and tracked movers',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          decoration: BoxDecoration(
-            color: moodColor.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: moodColor.withValues(alpha: 0.35)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              const Text('Market state', style: TextStyle(color: AppColors.textMuted, fontSize: 9)),
-              const SizedBox(height: 2),
-              Row(
-                children: [
-                  Icon(Icons.circle, size: 7, color: moodColor),
-                  const SizedBox(width: 5),
-                  Text(
-                    home.marketState.label.toUpperCase(),
-                    style: TextStyle(color: moodColor, fontSize: 10, fontWeight: FontWeight.w800),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
+    return SizedBox(
+      height: 78,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        itemCount: home.tickers.length + 1,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return _MarketStripTile(
+              semanticLabel:
+                  'Market state ${home.marketState.label}, updated ${formatRelativeAge(home.marketUpdatedAt)}',
+              icon: Icons.radar_rounded,
+              title: 'MARKET STATE',
+              value: home.marketState.label,
+              detail: formatRelativeAge(home.marketUpdatedAt),
+              color: moodColor,
+            );
+          }
+          final ticker = home.tickers[index - 1];
+          final movement =
+              double.tryParse(ticker.changePercent24h.replaceFirst('+', '')) ??
+                  0;
+          final color = movement > 0
+              ? AppColors.positive
+              : movement < 0
+                  ? AppColors.negative
+                  : AppColors.textSecondary;
+          final base = ticker.symbol.replaceAll('USDT', '');
+          return _MarketStripTile(
+            semanticLabel:
+                '$base price ${ticker.price}, 24 hour change ${ticker.changePercent24h} percent',
+            iconWidget: CoinAvatar(symbol: ticker.symbol, size: 28),
+            title: '$base / USDT',
+            value: ticker.price,
+            detail: '${ticker.changePercent24h}% 24H',
+            color: color,
+          );
+        },
+      ),
     );
   }
 }
 
-class _FeaturedSetup extends StatelessWidget {
-  const _FeaturedSetup({required this.signal, required this.currentPrice, required this.onTap});
-  final SignalSummary signal;
-  final String currentPrice;
-  final VoidCallback onTap;
+class _MarketStripTile extends StatelessWidget {
+  const _MarketStripTile({
+    required this.semanticLabel,
+    required this.title,
+    required this.value,
+    required this.detail,
+    required this.color,
+    this.icon,
+    this.iconWidget,
+  });
+
+  final String semanticLabel;
+  final String title;
+  final String value;
+  final String detail;
+  final Color color;
+  final IconData? icon;
+  final Widget? iconWidget;
 
   @override
   Widget build(BuildContext context) {
-    final target = SignalTarget(sequence: 1, price: signal.nearestTarget);
-    final rr = setupRiskReward(signal, [target]);
-    return AppCard(
-      semanticLabel:
-          'Featured setup, ${signal.instrument.pairLabel}, ${signal.direction.label}, '
-          'entry ${signal.entryZoneLabel}, target ${signal.nearestTarget}, stop ${signal.stopLoss}',
-      onTap: onTap,
-      padding: const EdgeInsets.all(15),
-      borderColor: AppColors.brandPrimary.withValues(alpha: 0.38),
-      gradient: AppGradients.surfaceGlow,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              CoinAvatar(symbol: signal.instrument.symbol, size: 40),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(signal.instrument.pairLabel, style: Theme.of(context).textTheme.titleLarge),
-                    Text(
-                      '${signal.instrument.exchange} · ${signal.instrument.marketType?.label ?? 'Unclassified'} · ${signal.timeframe}',
-                      style: Theme.of(context).textTheme.bodySmall,
+    return Semantics(
+      label: semanticLabel,
+      container: true,
+      child: Container(
+        width: 158,
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            iconWidget ?? Icon(icon, color: color, size: 25),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 8.5,
+                      fontWeight: FontWeight.w800,
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 2),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      value,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    detail,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
-              StatusBadge(
-                label: signal.direction.label,
-                icon: signal.direction == SignalDirection.long
-                    ? Icons.north_east_rounded
-                    : Icons.south_east_rounded,
-                tone: signal.direction == SignalDirection.long
-                    ? BadgeTone.brand
-                    : BadgeTone.magenta,
-              ),
-            ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MoreMarketInsights extends StatelessWidget {
+  const _MoreMarketInsights({required this.home});
+
+  final HomeData home;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: ExpansionTile(
+        key: const Key('more-market-insights'),
+        shape: const Border(),
+        collapsedShape: const Border(),
+        leading: const Icon(
+          Icons.insights_outlined,
+          color: AppColors.brandTealBright,
+        ),
+        title: const Text('More market insights'),
+        subtitle: const Text('Brief, movers, outcomes and today’s record'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 2, 14, 12),
+            child: _TodayPerformance(home: home),
           ),
-          const SizedBox(height: 12),
-          SetupChart(
-            signal: signal,
-            targets: [target],
-            currentPrice: currentPrice,
-            height: 188,
-            compact: true,
-          ),
-          const SizedBox(height: 13),
-          Row(
-            children: [
-              Expanded(child: LabelValue(label: 'Risk / reward', value: '1 : ${rr.toStringAsFixed(2)}')),
-              Expanded(
-                child: LabelValue(
-                  label: 'Target TP1',
-                  value: signal.nearestTarget,
-                  valueColor: AppColors.positive,
-                ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            child: AppCard(
+              semanticLabel:
+                  'Daily brief, ${home.dailyBrief.title}, ${home.dailyBrief.summary}, '
+                  'published ${formatRelativeAge(home.dailyBrief.publishedAt)}',
+              padding: const EdgeInsets.all(13),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'DAILY BRIEF',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    home.dailyBrief.title,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 5),
+                  Text(home.dailyBrief.summary),
+                ],
               ),
-              Expanded(
-                child: LabelValue(
-                  label: 'Stop loss',
-                  value: signal.stopLoss,
-                  valueColor: AppColors.negative,
-                ),
-              ),
-            ],
+            ),
           ),
-          const SizedBox(height: 14),
-          SetupProgress(signal: signal),
+          if (home.watchlistMovers.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+              child: Column(
+                children: home.watchlistMovers
+                    .take(3)
+                    .map(
+                      (ticker) => Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: TickerChip(ticker: ticker, wide: true),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
+          if (home.recentOutcomes.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+              child: Column(
+                children: home.recentOutcomes
+                    .take(3)
+                    .map(
+                      (outcome) => Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: OutcomeChip(outcome: outcome),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
         ],
       ),
     );

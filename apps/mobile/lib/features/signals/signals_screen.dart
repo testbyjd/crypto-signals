@@ -23,7 +23,94 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
   SignalDirection? _direction;
   RiskLevel? _risk;
   String _search = '';
+  bool _searchExpanded = false;
   final _searchController = TextEditingController();
+
+  Future<void> _openFilters() async {
+    var marketType = _marketType;
+    var direction = _direction;
+    var risk = _risk;
+    final selection = await showModalBottomSheet<_SignalFilterSelection>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      showDragHandle: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'FILTER SIGNALS',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 16),
+                _FilterSheetSection<MarketType>(
+                  title: 'Market',
+                  selected: marketType,
+                  options: MarketType.values,
+                  label: (value) => value.label,
+                  onSelected: (value) =>
+                      setSheetState(() => marketType = value),
+                ),
+                const SizedBox(height: 16),
+                _FilterSheetSection<SignalDirection>(
+                  title: 'Direction',
+                  selected: direction,
+                  options: SignalDirection.values,
+                  label: (value) => value.label,
+                  onSelected: (value) =>
+                      setSheetState(() => direction = value),
+                ),
+                const SizedBox(height: 16),
+                _FilterSheetSection<RiskLevel>(
+                  title: 'Risk',
+                  selected: risk,
+                  options: RiskLevel.values,
+                  label: (value) => value.label,
+                  onSelected: (value) => setSheetState(() => risk = value),
+                ),
+                const SizedBox(height: 22),
+                Row(
+                  children: [
+                    TextButton(
+                      onPressed: () => setSheetState(() {
+                        marketType = null;
+                        direction = null;
+                        risk = null;
+                      }),
+                      child: const Text('Clear all'),
+                    ),
+                    const Spacer(),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(
+                        context,
+                        _SignalFilterSelection(
+                          marketType: marketType,
+                          direction: direction,
+                          risk: risk,
+                        ),
+                      ),
+                      child: const Text('Apply filters'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (selection != null && mounted) {
+      setState(() {
+        _marketType = selection.marketType;
+        _direction = selection.direction;
+        _risk = selection.risk;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -53,55 +140,67 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
           child: Text('SIGNALS'),
         ),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 18),
-            child: Center(
-              child: SizedBox(
-                width: 92,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: freshnessAsync.when(
-                    data: (home) => FreshnessBadge(
-                      health: home.serviceHealth,
-                      developmentData: home.marketData.developmentData,
-                    ),
-                    loading: () => const SizedBox.shrink(),
-                    error: (_, __) => const FreshnessBadge(
-                      health: ServiceHealth.offline,
-                    ),
-                  ),
-                ),
-              ),
+          freshnessAsync.when(
+            data: (home) => FreshnessBadge(
+              health: home.serviceHealth,
+              developmentData: home.marketData.developmentData,
+            ),
+            loading: () => const SizedBox.shrink(),
+            error: (_, __) => const FreshnessBadge(
+              health: ServiceHealth.offline,
             ),
           ),
+          IconButton(
+            tooltip: _searchExpanded ? 'Close search' : 'Search signals',
+            onPressed: () {
+              setState(() {
+                _searchExpanded = !_searchExpanded;
+                if (!_searchExpanded) {
+                  _searchController.clear();
+                  _search = '';
+                }
+              });
+            },
+            icon: Icon(
+              _searchExpanded ? Icons.close_rounded : Icons.search_rounded,
+            ),
+          ),
+          const AppSettingsAction(),
+          const SizedBox(width: 6),
         ],
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 7, 18, 0),
-            child: TextField(
-              controller: _searchController,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search_rounded, color: AppColors.brandTealBright),
-                hintText: 'Search pair (e.g. BTC)',
-                suffixIcon: _search.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Clear search',
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _search = '');
-                        },
-                        icon: const Icon(Icons.close_rounded),
-                      ),
+          if (_searchExpanded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 7, 18, 0),
+              child: TextField(
+                controller: _searchController,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    color: AppColors.brandTealBright,
+                  ),
+                  hintText: 'Search pair (e.g. BTC)',
+                  suffixIcon: _search.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _search = '');
+                          },
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                ),
+                onChanged: (value) =>
+                    setState(() => _search = value.trim()),
               ),
-              onChanged: (value) => setState(() => _search = value.trim()),
             ),
-          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
             child: Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
@@ -123,34 +222,24 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
               ),
             ),
           ),
-          SizedBox(
-            height: 61,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+            child: Row(
               children: [
-                _FilterMenu<MarketType>(
-                  label: _marketType?.label ?? 'All markets',
-                  value: _marketType,
-                  values: MarketType.values,
-                  itemLabel: (value) => value.label,
-                  onChanged: (value) => setState(() => _marketType = value),
+                OutlinedButton.icon(
+                  key: const Key('signals-filters-button'),
+                  onPressed: _openFilters,
+                  icon: const Icon(Icons.tune_rounded, size: 18),
+                  label: Text(
+                    _activeFilterCount == 0
+                        ? 'Filters'
+                        : 'Filters ($_activeFilterCount)',
+                  ),
                 ),
-                const SizedBox(width: 8),
-                _FilterMenu<SignalDirection>(
-                  label: _direction?.label ?? 'All directions',
-                  value: _direction,
-                  values: SignalDirection.values,
-                  itemLabel: (value) => value.label,
-                  onChanged: (value) => setState(() => _direction = value),
-                ),
-                const SizedBox(width: 8),
-                _FilterMenu<RiskLevel>(
-                  label: _risk == null ? 'All risk' : '${_risk!.label} risk',
-                  value: _risk,
-                  values: RiskLevel.values,
-                  itemLabel: (value) => '${value.label} risk',
-                  onChanged: (value) => setState(() => _risk = value),
+                const Spacer(),
+                Text(
+                  '${_statusLabel(_status)} · newest first',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
             ),
@@ -176,42 +265,22 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
                   color: AppColors.brandPrimary,
                   onRefresh: () async => ref.invalidate(signalsFeedProvider(filters)),
                   child: ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(18, 3, 18, 26),
-                    itemCount: signals.length + 2,
+                    padding: const EdgeInsets.fromLTRB(18, 2, 18, 26),
+                    itemCount: signals.length + 1,
                     itemBuilder: (context, index) {
-                      if (index == 0) {
+                      if (index == signals.length) {
                         return const Padding(
-                          padding: EdgeInsets.only(bottom: 12),
-                          child: ApiFinancialDisclaimerNotice(),
+                          padding: EdgeInsets.only(top: 4),
+                          child: ApiCompactFinancialDisclaimerNotice(),
                         );
                       }
-                      if (index == 1) {
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Row(
-                            children: [
-                              Text(
-                                '${signals.length} ${_statusLabel(_status).toLowerCase()} setups',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                              const Spacer(),
-                              const Text(
-                                'NEWEST FIRST',
-                                style: TextStyle(
-                                  color: AppColors.textMuted,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.8,
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }
-                      final signal = signals[index - 2];
+                      final signal = signals[index];
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 11),
                         child: SignalCard(
+                          key: index == 0
+                              ? const Key('signals-first-card')
+                              : null,
                           signal: signal,
                           onTap: () => context.go('/signals/${signal.slug}'),
                         ),
@@ -232,6 +301,9 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
         FeedFilterStatus.closed => 'Closed',
         FeedFilterStatus.all => 'All',
       };
+
+  int get _activeFilterCount =>
+      [_marketType, _direction, _risk].where((value) => value != null).length;
 }
 
 class _StatusTab extends StatelessWidget {
@@ -271,60 +343,58 @@ class _StatusTab extends StatelessWidget {
   }
 }
 
-class _FilterMenu<T> extends StatelessWidget {
-  const _FilterMenu({
-    required this.label,
-    required this.value,
-    required this.values,
-    required this.itemLabel,
-    required this.onChanged,
+class _SignalFilterSelection {
+  const _SignalFilterSelection({
+    required this.marketType,
+    required this.direction,
+    required this.risk,
   });
 
-  final String label;
-  final T? value;
-  final List<T> values;
-  final String Function(T value) itemLabel;
-  final ValueChanged<T?> onChanged;
+  final MarketType? marketType;
+  final SignalDirection? direction;
+  final RiskLevel? risk;
+}
+
+class _FilterSheetSection<T> extends StatelessWidget {
+  const _FilterSheetSection({
+    required this.title,
+    required this.selected,
+    required this.options,
+    required this.label,
+    required this.onSelected,
+  });
+
+  final String title;
+  final T? selected;
+  final List<T> options;
+  final String Function(T value) label;
+  final ValueChanged<T?> onSelected;
 
   @override
   Widget build(BuildContext context) {
-    return PopupMenuButton<T?>(
-      initialValue: value,
-      color: AppColors.surfaceElevated,
-      onSelected: onChanged,
-      itemBuilder: (context) => [
-        PopupMenuItem<T?>(value: null, child: const Text('All')),
-        for (final option in values)
-          PopupMenuItem<T?>(value: option, child: Text(itemLabel(option))),
-      ],
-      child: Container(
-        height: 39,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: value == null
-              ? AppColors.surface
-              : AppColors.brandPrimary.withValues(alpha: 0.11),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: value == null ? AppColors.border : AppColors.brandPrimary.withValues(alpha: 0.42),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            Text(
-              label,
-              style: TextStyle(
-                color: value == null ? AppColors.textSecondary : AppColors.brandTealBright,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
+            ChoiceChip(
+              label: const Text('All'),
+              selected: selected == null,
+              onSelected: (_) => onSelected(null),
             ),
-            const SizedBox(width: 7),
-            const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: AppColors.textMuted),
+            for (final option in options)
+              ChoiceChip(
+                label: Text(label(option)),
+                selected: selected == option,
+                onSelected: (_) => onSelected(option),
+              ),
           ],
         ),
-      ),
+      ],
     );
   }
 }

@@ -13,15 +13,25 @@ import '../../core/widgets/setup_chart.dart';
 import '../../data/models/enums.dart';
 import '../../data/models/models.dart';
 
-class SignalDetailScreen extends ConsumerWidget {
+enum _DetailSection { overview, chart, history }
+
+class SignalDetailScreen extends ConsumerStatefulWidget {
   const SignalDetailScreen({super.key, required this.slug});
 
   final String slug;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final detailAsync = ref.watch(signalDetailProvider(slug));
-    final candlesAsync = ref.watch(signalCandlesProvider(slug));
+  ConsumerState<SignalDetailScreen> createState() =>
+      _SignalDetailScreenState();
+}
+
+class _SignalDetailScreenState extends ConsumerState<SignalDetailScreen> {
+  _DetailSection _section = _DetailSection.overview;
+
+  @override
+  Widget build(BuildContext context) {
+    final detailAsync = ref.watch(signalDetailProvider(widget.slug));
+    final candlesAsync = ref.watch(signalCandlesProvider(widget.slug));
     final legalAsync = ref.watch(legalContentProvider);
 
     return Scaffold(
@@ -32,7 +42,9 @@ class SignalDetailScreen extends ConsumerWidget {
             tooltip: 'Copy signal link',
             onPressed: () async {
               await Clipboard.setData(
-                ClipboardData(text: 'cryptosignals://app/signals/$slug'),
+                ClipboardData(
+                  text: 'cryptosignals://app/signals/${widget.slug}',
+                ),
               );
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -49,7 +61,8 @@ class SignalDetailScreen extends ConsumerWidget {
         loading: () => const LoadingSkeleton(lines: 9),
         error: (error, _) => ErrorStateView(
           message: error.toString(),
-          onRetry: () => ref.invalidate(signalDetailProvider(slug)),
+          onRetry: () =>
+              ref.invalidate(signalDetailProvider(widget.slug)),
         ),
         data: (detail) {
           if (detail == null) {
@@ -87,157 +100,356 @@ class SignalDetailScreen extends ConsumerWidget {
           return RefreshIndicator(
             color: AppColors.brandPrimary,
             onRefresh: () async {
-              ref.invalidate(signalDetailProvider(slug));
-              ref.invalidate(signalCandlesProvider(slug));
+              ref.invalidate(signalDetailProvider(widget.slug));
+              ref.invalidate(signalCandlesProvider(widget.slug));
               await Future.wait([
-                ref.read(signalDetailProvider(slug).future),
-                ref.read(signalCandlesProvider(slug).future),
+                ref.read(signalDetailProvider(widget.slug).future),
+                ref.read(signalCandlesProvider(widget.slug).future),
               ]);
             },
             child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
               children: [
                 _SignalHero(
                   detail: reconciledDetail,
                   hasCurrentSnapshot: hasCurrentSnapshot,
                 ),
-                const SizedBox(height: 14),
-                FinancialDisclaimerNotice(
-                  disclaimer: reconciledDetail.financialDisclaimer,
+                const SizedBox(height: 12),
+                _DetailSectionSelector(
+                  selected: _section,
+                  onSelected: (section) =>
+                      setState(() => _section = section),
                 ),
-                const SectionHeader(title: 'Setup levels'),
-                AppCard(
-                  semanticLabel:
-                      'Setup levels for ${summary.instrument.pairLabel}, risk reward ${riskReward.toStringAsFixed(2)}, '
-                      'potential gain ${potentialGain.toStringAsFixed(2)} percent, '
-                      'potential loss ${potentialLoss.toStringAsFixed(2)} percent',
-                  padding: const EdgeInsets.all(12),
-                  borderColor: AppColors.brandPrimary.withValues(alpha: 0.34),
-                  gradient: AppGradients.surfaceGlow,
-                  child: Column(
-                    children: [
-                      _SignalMarketChart(
+                const SizedBox(height: 12),
+                ...switch (_section) {
+                  _DetailSection.overview => [
+                      _EssentialSetupCard(
+                        key: const Key('signal-overview-essentials'),
                         detail: reconciledDetail,
-                        candlesAsync: candlesAsync,
-                        observedPrices: observedPrices,
-                        hasCurrentSnapshot: hasCurrentSnapshot,
-                        // The entry-zone label now occupies its own lane above
-                        // the plot, so the card needs the extra room for it.
-                        height: MediaQuery.sizeOf(context).height < 820 ? 244 : 292,
-                      ),
-                      const SizedBox(height: 13),
-                      _SetupMetrics(
+                        tp1: tp1,
                         riskReward: riskReward,
                         potentialGain: potentialGain,
                         potentialLoss: potentialLoss,
                       ),
-                      const SizedBox(height: 16),
-                      SetupProgress(signal: summary),
+                      const SectionHeader(title: 'Published setup'),
+                      _PublishedSnapshot(detail: reconciledDetail),
+                      const SectionHeader(title: 'All targets'),
+                      _TargetsCard(targets: reconciledDetail.targets),
+                      const SizedBox(height: 14),
+                      CompactFinancialDisclaimerNotice(
+                        disclaimer: reconciledDetail.financialDisclaimer,
+                      ),
                     ],
-                  ),
-                ),
-                const SectionHeader(title: 'Published setup'),
-                _PublishedSnapshot(detail: reconciledDetail),
-                const SectionHeader(title: 'Targets'),
-                _TargetsCard(targets: reconciledDetail.targets),
-                const SectionHeader(title: 'Rationale'),
-                AppCard(
-                  semanticLabel:
-                      'Published rationale, ${reconciledDetail.rationale}',
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(Icons.format_quote_rounded, color: AppColors.brandMagentaBright),
-                      const SizedBox(width: 11),
-                      Expanded(
-                        child: Text(
-                          reconciledDetail.rationale,
-                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AppColors.textSecondary),
+                  _DetailSection.chart => [
+                      AppCard(
+                        semanticLabel:
+                            'Real OHLC chart with published setup overlays for ${summary.instrument.pairLabel}',
+                        padding: const EdgeInsets.all(12),
+                        borderColor:
+                            AppColors.brandPrimary.withValues(alpha: 0.34),
+                        gradient: AppGradients.surfaceGlow,
+                        child: Column(
+                          children: [
+                            _SignalMarketChart(
+                              detail: reconciledDetail,
+                              candlesAsync: candlesAsync,
+                              observedPrices: observedPrices,
+                              hasCurrentSnapshot: hasCurrentSnapshot,
+                              height: MediaQuery.sizeOf(context).height < 820
+                                  ? 300
+                                  : 360,
+                            ),
+                            const SizedBox(height: 14),
+                            SetupProgress(signal: summary),
+                          ],
                         ),
                       ),
                     ],
-                  ),
-                ),
-                const SectionHeader(title: 'Lifecycle timeline'),
-                AppCard(
-                  semanticLabel:
-                      'Lifecycle timeline with ${reconciledDetail.events.length} events',
-                  child: Column(
-                    children: [
-                      for (var index = 0;
-                          index < reconciledDetail.events.length;
-                          index++)
-                        _TimelineEvent(
-                          event: reconciledDetail.events[index],
-                          isLast: index == reconciledDetail.events.length - 1,
+                  _DetailSection.history => [
+                      Text(
+                        'HISTORY & TRANSPARENCY',
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
+                      const SizedBox(height: 10),
+                      AppCard(
+                        semanticLabel:
+                            'Published rationale, ${reconciledDetail.rationale}',
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(
+                              Icons.format_quote_rounded,
+                              color: AppColors.brandMagentaBright,
+                            ),
+                            const SizedBox(width: 11),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'PUBLISHED RATIONALE',
+                                    style: TextStyle(
+                                      color: AppColors.textMuted,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    reconciledDetail.rationale,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyLarge
+                                        ?.copyWith(
+                                          color: AppColors.textSecondary,
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                    ],
-                  ),
-                ),
-                if (reconciledDetail.revisions.isNotEmpty) ...[
-                  const SectionHeader(title: 'Published revisions'),
-                  ...reconciledDetail.revisions.map(
-                    (revision) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: _RevisionCard(revision: revision),
-                    ),
-                  ),
-                ],
-                const SectionHeader(title: 'Transparency'),
-                AppCard(
-                  semanticLabel:
-                      'Transparency, methodology version ${reconciledDetail.methodologyVersion}',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.lock_clock_outlined, color: AppColors.brandTealBright, size: 19),
-                          const SizedBox(width: 9),
-                          Text(
-                            'Methodology v${reconciledDetail.methodologyVersion}',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        ],
                       ),
-                      const SizedBox(height: 9),
-                      const Text(
-                        'Published values are timestamped before the outcome. Current price and later lifecycle events are displayed separately.',
+                      const SectionHeader(title: 'Lifecycle timeline'),
+                      AppCard(
+                        semanticLabel:
+                            'Lifecycle timeline with ${reconciledDetail.events.length} events',
+                        child: Column(
+                          children: [
+                            for (var index = 0;
+                                index < reconciledDetail.events.length;
+                                index++)
+                              _TimelineEvent(
+                                event: reconciledDetail.events[index],
+                                isLast: index ==
+                                    reconciledDetail.events.length - 1,
+                              ),
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: legal?.riskDisclosureUrl.isNotEmpty == true
-                                ? () => launchUrl(
-                                      Uri.parse(legal!.riskDisclosureUrl),
-                                      mode: LaunchMode.externalApplication,
-                                    )
-                                : null,
-                            icon: const Icon(Icons.shield_outlined, size: 17),
-                            label: const Text('Risk disclosure'),
+                      if (reconciledDetail.revisions.isNotEmpty) ...[
+                        const SectionHeader(title: 'Published revisions'),
+                        ...reconciledDetail.revisions.map(
+                          (revision) => Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: _RevisionCard(revision: revision),
                           ),
-                          OutlinedButton.icon(
-                            onPressed: legal?.methodologyUrl.isNotEmpty == true
-                                ? () => launchUrl(
-                                      Uri.parse(legal!.methodologyUrl),
-                                      mode: LaunchMode.externalApplication,
-                                    )
-                                : null,
-                            icon: const Icon(Icons.fact_check_outlined, size: 17),
-                            label: const Text('Methodology'),
-                          ),
-                        ],
+                        ),
+                      ],
+                      const SectionHeader(title: 'Public record'),
+                      _TransparencyCard(
+                        detail: reconciledDetail,
+                        legal: legal,
                       ),
                     ],
-                  ),
-                ),
+                },
               ],
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _DetailSectionSelector extends StatelessWidget {
+  const _DetailSectionSelector({
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final _DetailSection selected;
+  final ValueChanged<_DetailSection> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    const labels = {
+      _DetailSection.overview: 'Overview',
+      _DetailSection.chart: 'Chart',
+      _DetailSection.history: 'History & transparency',
+    };
+    return Semantics(
+      container: true,
+      label: 'Signal detail sections',
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final section in _DetailSection.values) ...[
+              ChoiceChip(
+                key: ValueKey('signal-section-${section.name}'),
+                label: Text(labels[section]!),
+                selected: selected == section,
+                onSelected: (_) => onSelected(section),
+              ),
+              if (section != _DetailSection.values.last)
+                const SizedBox(width: 8),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EssentialSetupCard extends StatelessWidget {
+  const _EssentialSetupCard({
+    super.key,
+    required this.detail,
+    required this.tp1,
+    required this.riskReward,
+    required this.potentialGain,
+    required this.potentialLoss,
+  });
+
+  final SignalDetail detail;
+  final String tp1;
+  final double riskReward;
+  final double potentialGain;
+  final double potentialLoss;
+
+  @override
+  Widget build(BuildContext context) {
+    final summary = detail.summary;
+    return AppCard(
+      semanticLabel:
+          'Overview levels, entry ${summary.entryZoneLabel}, TP1 $tp1, '
+          'stop loss ${summary.stopLoss}, potential gain ${potentialGain.toStringAsFixed(2)} percent, '
+          'potential loss ${potentialLoss.toStringAsFixed(2)} percent',
+      padding: const EdgeInsets.all(13),
+      borderColor: AppColors.brandPrimary.withValues(alpha: 0.34),
+      gradient: AppGradients.surfaceGlow,
+      child: Column(
+        children: [
+          _EssentialLevels(
+            entry: summary.entryZoneLabel,
+            tp1: tp1,
+            stopLoss: summary.stopLoss,
+          ),
+          const Divider(height: 22),
+          _SetupMetrics(
+            riskReward: riskReward,
+            potentialGain: potentialGain,
+            potentialLoss: potentialLoss,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EssentialLevels extends StatelessWidget {
+  const _EssentialLevels({
+    required this.entry,
+    required this.tp1,
+    required this.stopLoss,
+  });
+
+  final String entry;
+  final String tp1;
+  final String stopLoss;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [
+      LabelValue(label: 'Entry zone', value: entry),
+      LabelValue(label: 'TP1', value: tp1, valueColor: AppColors.positive),
+      LabelValue(
+        label: 'Stop loss',
+        value: stopLoss,
+        valueColor: AppColors.negative,
+      ),
+    ];
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.35) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var index = 0; index < items.length; index++) ...[
+            items[index],
+            if (index != items.length - 1) const SizedBox(height: 9),
+          ],
+        ],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(flex: 5, child: items[0]),
+        const SizedBox(width: 8),
+        Expanded(flex: 3, child: items[1]),
+        const SizedBox(width: 8),
+        Expanded(flex: 3, child: items[2]),
+      ],
+    );
+  }
+}
+
+class _TransparencyCard extends StatelessWidget {
+  const _TransparencyCard({required this.detail, required this.legal});
+
+  final SignalDetail detail;
+  final LegalContent? legal;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      semanticLabel:
+          'Immutable public signal ID ${detail.summary.id}, methodology version ${detail.methodologyVersion}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.verified_user_outlined,
+                color: AppColors.brandTealBright,
+                size: 19,
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: SelectableText(
+                  'Immutable public ID · ${detail.summary.id}',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text('Methodology v${detail.methodologyVersion}'),
+          const SizedBox(height: 7),
+          const Text(
+            'Published values are timestamped before the outcome. Current price, lifecycle events and revisions remain visibly separate.',
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: legal?.riskDisclosureUrl.isNotEmpty == true
+                    ? () => launchUrl(
+                          Uri.parse(legal!.riskDisclosureUrl),
+                          mode: LaunchMode.externalApplication,
+                        )
+                    : null,
+                icon: const Icon(Icons.shield_outlined, size: 17),
+                label: const Text('Risk disclosure'),
+              ),
+              OutlinedButton.icon(
+                onPressed: legal?.methodologyUrl.isNotEmpty == true
+                    ? () => launchUrl(
+                          Uri.parse(legal!.methodologyUrl),
+                          mode: LaunchMode.externalApplication,
+                        )
+                    : null,
+                icon: const Icon(Icons.fact_check_outlined, size: 17),
+                label: const Text('Methodology'),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -552,10 +764,19 @@ class _SignalHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final signal = detail.summary;
     final isLong = signal.direction == SignalDirection.long;
+    final statusTone = switch (signal.status) {
+      SignalStatus.targetHit => BadgeTone.positive,
+      SignalStatus.stopHit => BadgeTone.negative,
+      SignalStatus.expired ||
+      SignalStatus.cancelled ||
+      SignalStatus.ambiguous => BadgeTone.caution,
+      _ => BadgeTone.brand,
+    };
     return AppCard(
       semanticLabel:
           '${signal.instrument.pairLabel}, ${signal.direction.label}, ${signal.status.label}, '
-          '${hasCurrentSnapshot ? 'current price' : 'last recorded price'} ${detail.currentPrice}',
+          '${hasCurrentSnapshot ? 'current price' : 'last recorded price'} ${detail.currentPrice} '
+          'at ${formatLocalTimestamp(detail.priceUpdatedAt)}',
       gradient: AppGradients.surfaceGlow,
       borderColor: AppColors.brandMagenta.withValues(alpha: 0.32),
       child: Column(
@@ -591,8 +812,13 @@ class _SignalHero extends StatelessWidget {
                     style: const TextStyle(color: AppColors.textPrimary, fontSize: 19, fontWeight: FontWeight.w900),
                   ),
                   Text(
-                    formatRelativeAge(detail.priceUpdatedAt),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 9),
+                    formatLocalTimestamp(detail.priceUpdatedAt),
+                    maxLines: 2,
+                    textAlign: TextAlign.end,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(fontSize: 8.5),
                   ),
                 ],
               ),
@@ -608,7 +834,11 @@ class _SignalHero extends StatelessWidget {
                 icon: isLong ? Icons.north_east_rounded : Icons.south_east_rounded,
                 tone: isLong ? BadgeTone.brand : BadgeTone.magenta,
               ),
-              StatusBadge(label: signal.status.label, icon: Icons.radar_rounded, tone: BadgeTone.brand),
+              StatusBadge(
+                label: signal.status.label,
+                icon: Icons.radar_rounded,
+                tone: statusTone,
+              ),
               StatusBadge(
                 label: '${signal.riskLevel.label} risk',
                 icon: Icons.shield_outlined,
@@ -631,30 +861,10 @@ class _PublishedSnapshot extends StatelessWidget {
     final summary = detail.summary;
     return AppCard(
       semanticLabel:
-          'Published setup snapshot, immutable ID ${summary.id}, entry ${summary.entryZoneLabel}, '
-          'stop ${summary.stopLoss}, timeframe ${summary.timeframe}',
+          'Original published setup snapshot, entry ${detail.originalEntryMin} to ${detail.originalEntryMax}, '
+          'stop ${detail.originalStopLoss}, timeframe ${summary.timeframe}',
       child: Column(
         children: [
-          Container(
-            padding: const EdgeInsets.all(11),
-            decoration: BoxDecoration(
-              color: AppColors.brandPrimary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.verified_user_outlined, color: AppColors.brandTealBright, size: 20),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(
-                    'Immutable public ID · ${summary.id}',
-                    style: const TextStyle(color: AppColors.textSecondary, fontSize: 12, fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 15),
           MetricRow(label: 'Published', value: formatLocalTimestamp(summary.publishedAt)),
           const SizedBox(height: 10),
           MetricRow(
@@ -663,9 +873,12 @@ class _PublishedSnapshot extends StatelessWidget {
                 '${summary.instrument.exchange} · ${summary.instrument.marketType?.label ?? 'Unclassified'}',
           ),
           const SizedBox(height: 10),
-          MetricRow(label: 'Entry zone', value: summary.entryZoneLabel),
+          MetricRow(
+            label: 'Original entry zone',
+            value: '${detail.originalEntryMin} – ${detail.originalEntryMax}',
+          ),
           const SizedBox(height: 10),
-          MetricRow(label: 'Stop loss', value: summary.stopLoss),
+          MetricRow(label: 'Original stop loss', value: detail.originalStopLoss),
           const SizedBox(height: 10),
           MetricRow(label: 'Timeframe', value: summary.timeframe),
           const SizedBox(height: 10),

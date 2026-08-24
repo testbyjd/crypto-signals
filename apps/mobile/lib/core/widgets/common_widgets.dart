@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../data/models/enums.dart';
 import '../../data/models/models.dart';
@@ -17,6 +18,19 @@ class CenteredContent extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: AppLayout.maxContentWidth),
         child: child,
       ),
+    );
+  }
+}
+
+class AppSettingsAction extends StatelessWidget {
+  const AppSettingsAction({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: () => context.push('/settings'),
+      tooltip: 'Settings',
+      icon: const Icon(Icons.settings_outlined),
     );
   }
 }

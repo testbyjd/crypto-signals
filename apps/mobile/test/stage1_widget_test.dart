@@ -1,6 +1,8 @@
 import 'package:crypto_signals/app/app.dart';
 import 'package:crypto_signals/core/providers/app_providers.dart';
 import 'package:crypto_signals/core/theme/app_theme.dart';
+import 'package:crypto_signals/core/widgets/candlestick_chart.dart';
+import 'package:crypto_signals/core/widgets/common_widgets.dart';
 import 'package:crypto_signals/core/widgets/metric_charts.dart';
 import 'package:crypto_signals/core/widgets/financial_disclaimer_notice.dart';
 import 'package:crypto_signals/core/widgets/signal_widgets.dart';
@@ -62,23 +64,33 @@ void main() {
     testWidgets('bottom navigation reaches major tabs', (tester) async {
       await pumpTestApp(tester);
 
-      expect(find.text('Market state'), findsOneWidget);
+      expect(find.text('Latest active signal'), findsOneWidget);
+      expect(find.byKey(const Key('home-latest-signal')), findsOneWidget);
       expect(find.textContaining('DEVELOPMENT DATA'), findsOneWidget);
       expect(find.textContaining('DEV · LIVE'), findsOneWidget);
       expect(find.text('LIVE'), findsNothing);
-      await _expectApiDisclaimer(tester);
+      expect(find.text('SETTINGS'), findsNothing);
 
       await tester.tap(find.byIcon(Icons.list_alt_outlined));
       await settleAsyncContent(tester);
+      expect(find.text('Filters'), findsOneWidget);
+      expect(find.textContaining('Search pair'), findsNothing);
+      await tester.tap(find.byTooltip('Search signals'));
+      await tester.pump();
       expect(find.textContaining('Search pair'), findsOneWidget);
       expect(find.textContaining('DEVELOPMENT DATA'), findsOneWidget);
-      await _expectApiDisclaimer(tester);
 
       await tester.tap(find.byIcon(Icons.insights_outlined));
       await settleAsyncContent(tester);
-      expect(find.text('Triggered signals'), findsOneWidget);
+      expect(find.textContaining('COMPLETED n='), findsOneWidget);
       expect(find.byType(PerformanceCurve), findsOneWidget);
-      await _expectApiDisclaimer(tester);
+      await tester.scrollUntilVisible(
+        find.text('Detailed analytics'),
+        260,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Detailed analytics'));
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.byType(OutcomeBar),
         260,
@@ -91,7 +103,7 @@ void main() {
       expect(find.text('BTC/USDT'), findsWidgets);
       expect(find.textContaining('DEVELOPMENT DATA'), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await tester.tap(find.byTooltip('Settings'));
       await settleAsyncContent(tester);
       expect(find.text('Delete device data'), findsOneWidget);
       await _expectApiDisclaimer(tester);
@@ -106,7 +118,12 @@ void main() {
       await settleAsyncContent(tester);
 
       expect(find.text('Signal detail'), findsOneWidget);
-      expect(find.text('Setup levels'), findsOneWidget);
+      expect(find.text('Overview'), findsOneWidget);
+      expect(find.byKey(const Key('signal-overview-essentials')), findsOneWidget);
+      expect(find.byType(PerformanceCurve), findsNothing);
+      await tester.tap(find.text('Chart'));
+      await settleAsyncContent(tester);
+      expect(find.byType(CandlestickChart), findsOneWidget);
       expect(find.textContaining('DEVELOPMENT DATA'), findsOneWidget);
     });
   });
@@ -127,19 +144,21 @@ void main() {
       await pumpTestApp(tester, scenario: FixtureScenario.emptyActive);
       expect(find.text('No active setups right now'), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text('Daily brief'),
+        find.text('More market insights'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Daily brief'), findsOneWidget);
+      await tester.tap(find.text('More market insights'));
+      await tester.pumpAndSettle();
+      expect(find.text('DAILY BRIEF'), findsOneWidget);
     });
   });
 
   group('Accessibility basics', () {
     testWidgets('signal card exposes semantic label', (tester) async {
       await pumpTestApp(tester);
-      // Home now promotes the first active setup into the featured chart, so
-      // the plain cards live on the Signals feed.
+      // Home promotes the latest setup, while the feed keeps the complete
+      // quick-decision card list.
       await tester.tap(find.text('View all'));
       await settleAsyncContent(tester);
       // Assert the shape of the label, not which pair happens to sort first:
@@ -184,6 +203,18 @@ void main() {
           );
           await _expectScrollableHasNoLayoutExceptions(tester);
 
+          await tester.tap(find.byIcon(Icons.list_alt_outlined));
+          await settleAsyncContent(tester);
+          await _expectScrollableHasNoLayoutExceptions(tester);
+          await tester.scrollUntilVisible(
+            find.byKey(const Key('signals-first-card')),
+            -420,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.tap(find.byKey(const Key('signals-first-card')));
+          await settleAsyncContent(tester);
+          await _expectScrollableHasNoLayoutExceptions(tester);
+
           await tester.tap(find.byIcon(Icons.insights_outlined));
           await settleAsyncContent(tester);
           await _expectScrollableHasNoLayoutExceptions(tester);
@@ -194,6 +225,86 @@ void main() {
         },
       );
     }
+
+    testWidgets('critical default content is in the 360x800 first viewport', (
+      tester,
+    ) async {
+      await pumpTestApp(
+        tester,
+        surfaceSize: const Size(360, 800),
+      );
+
+      expect(
+        find.byKey(const Key('home-latest-signal')).hitTestable(),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byIcon(Icons.list_alt_outlined));
+      await settleAsyncContent(tester);
+      expect(
+        find.byKey(const Key('signals-first-card')).hitTestable(),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('signals-first-card')));
+      await settleAsyncContent(tester);
+      expect(
+        find.byKey(const Key('signal-overview-essentials')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(find.text('CURRENT PRICE').hitTestable(), findsOneWidget);
+      expect(find.text('Entry triggered').hitTestable(), findsOneWidget);
+      expect(find.text('ENTRY ZONE').hitTestable(), findsOneWidget);
+      expect(find.text('TP1').hitTestable(), findsOneWidget);
+      expect(find.text('STOP LOSS').hitTestable(), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.star_outline));
+      await settleAsyncContent(tester);
+      for (final pair in ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'LINK/USDT']) {
+        expect(find.text(pair).hitTestable(), findsOneWidget);
+      }
+      final watchlistSemantics = tester.getSemantics(
+        find.byType(AppCard).first,
+      );
+      expect(watchlistSemantics.label, contains('24 hour change'));
+      expect(watchlistSemantics.label, contains('price alert'));
+    });
+
+    testWidgets('advanced sections stay reachable by labelled actions', (
+      tester,
+    ) async {
+      await pumpTestApp(tester);
+
+      await tester.scrollUntilVisible(
+        find.text('More market insights'),
+        260,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('More market insights'));
+      await tester.pumpAndSettle();
+      expect(find.text('DAILY BRIEF'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.list_alt_outlined));
+      await settleAsyncContent(tester);
+      await tester.tap(find.byKey(const Key('signals-filters-button')));
+      await tester.pumpAndSettle();
+      expect(find.text('FILTER SIGNALS'), findsOneWidget);
+      expect(find.text('Market'), findsOneWidget);
+      await tester.tap(find.text('Apply filters'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('signals-first-card')));
+      await settleAsyncContent(tester);
+      await tester.tap(find.text('History & transparency'));
+      await tester.pump();
+      expect(find.text('HISTORY & TRANSPARENCY'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.textContaining('Immutable public ID'),
+        360,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.textContaining('Immutable public ID'), findsOneWidget);
+    });
   });
 }
 

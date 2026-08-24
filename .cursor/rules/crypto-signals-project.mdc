@@ -20,3 +20,8 @@ Non-negotiables:
 - Run targeted automated checks and continue; do not request manual review after each milestone.
 - Ask the owner only for genuine blockers in `OWNER_INPUTS_REQUIRED.md`.
 - Keep `PROGRESS.md` current.
+- Apply SIMPLE BY DEFAULT, ADVANCED ON DEMAND as the permanent default UI architecture; never add a Simple Mode toggle.
+- Keep Home's newest signal, Signals' first card, and Signal Detail's price/status/entry/TP1/stop visible without scrolling at 360x800.
+- Keep advanced market insights, filters, analytics, OHLC, history, revisions, methodology, and legal copy reachable with one labelled tap.
+- Bottom navigation has exactly Home, Signals, Performance, and Watchlist; Settings is a top-right action.
+- Primary screens use the compact informational-only notice and full legal copy remains one tap away, in onboarding, Settings, and public pages.

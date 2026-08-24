@@ -41,26 +41,7 @@ class _PerformanceScreenState extends ConsumerState<PerformanceScreen> {
             child: Text('PERFORMANCE'),
           ),
         ),
-        actions: const [
-          Padding(
-            padding: EdgeInsets.only(right: 18),
-            child: Center(
-              child: SizedBox(
-                // A fixed 150 left the scaled title nowhere to go and the app
-                // bar overflowed at large text sizes.
-                width: 118,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: StatusBadge(
-                    label: 'VERIFIED RECORD',
-                    icon: Icons.verified_user_outlined,
-                    tone: BadgeTone.brand,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+        actions: const [AppSettingsAction(), SizedBox(width: 6)],
       ),
       body: metricsAsync.when(
         loading: () => const LoadingSkeleton(lines: 9),
@@ -79,151 +60,351 @@ class _PerformanceScreenState extends ConsumerState<PerformanceScreen> {
                 onSelected: (value) => setState(() => _range = value),
               ),
               const SizedBox(height: 14),
-              FinancialDisclaimerNotice(
-                disclaimer: metrics.financialDisclaimer,
-              ),
+              if (metrics.completedCount == 0)
+                _PerformanceEmptyState(metrics: metrics)
+              else ...[
+                _PerformanceHeadline(metrics: metrics),
+                const SizedBox(height: 14),
+                _PrimaryPerformanceChart(metrics: metrics),
+                const SizedBox(height: 14),
+                _DetailedAnalytics(metrics: metrics),
+              ],
               const SizedBox(height: 14),
-              _RecordHeader(metrics: metrics),
-              const SectionHeader(title: 'Performance curve'),
-              AppCard(
-                semanticLabel:
-                    'Performance curve for ${_dateRangeLabel(metrics.rangeLabel)} with '
-                    '${metrics.returnRecords.length} closed return records',
-                gradient: AppGradients.surfaceGlow,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'RECENT NORMALIZED RETURN',
-                                style: TextStyle(
-                                  color: AppColors.textMuted,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.8,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                metrics.returnRecords.isEmpty
-                                    ? 'No closed return data'
-                                    : '${metrics.averageReturn > 0 ? '+' : ''}${metrics.averageReturn.toStringAsFixed(1)}% average',
-                                style: TextStyle(
-                                  color: metrics.returnRecords.isEmpty
-                                      ? AppColors.textSecondary
-                                      : metrics.averageReturn > 0
-                                      ? AppColors.positive
-                                      : metrics.averageReturn < 0
-                                          ? AppColors.negative
-                                          : AppColors.textSecondary,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Text(
-                          '${metrics.returnRecords.length} return records',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 13),
-                    if (metrics.returnRecords.isEmpty)
-                      const PerformanceCurveEmptyState()
-                    else
-                      PerformanceCurve(outcomes: metrics.returnRecords),
-                  ],
-                ),
-              ),
-              const SectionHeader(title: 'Core metrics'),
-              _MetricGrid(metrics: metrics),
-              const SectionHeader(title: 'Win / loss chart'),
-              AppCard(
-                semanticLabel:
-                    'Win loss chart: ${metrics.wins} wins, ${metrics.losses} headline losses, '
-                    '${metrics.ambiguousCount} ambiguous',
-                child: OutcomeBar(
-                  wins: metrics.wins,
-                  losses:
-                      metrics.outcomeDistribution[SignalOutcome.loss] ?? 0,
-                  ambiguous: metrics.ambiguousCount,
-                ),
-              ),
-              const SectionHeader(title: 'Outcome distribution'),
-              AppCard(
-                semanticLabel: 'Outcome distribution for ${_dateRangeLabel(metrics.rangeLabel)}',
-                child: _OutcomeDistribution(metrics: metrics),
-              ),
-              const SectionHeader(title: 'Target hit rates'),
-              AppCard(
-                semanticLabel: 'Target hit rates for ${_dateRangeLabel(metrics.rangeLabel)}',
-                child: _TargetRates(metrics: metrics),
-              ),
-              const SectionHeader(title: 'Monthly breakdown'),
-              _MonthlyBreakdown(outcomes: metrics.closedRecords),
-              const SectionHeader(title: 'Long vs short'),
-              _DirectionComparison(outcomes: metrics.closedRecords),
-              const SectionHeader(title: 'Spot vs futures'),
-              _MarketTypeComparison(metrics: metrics),
-              const SectionHeader(title: 'Best & worst recent setup'),
-              _BestWorst(outcomes: metrics.returnRecords),
-              const SectionHeader(title: 'Recent closed signals'),
-              if (metrics.recentClosed.isEmpty)
-                const EmptyStateView(
-                  title: 'No recent closed setups',
-                  message: 'Closed signals will appear here without hiding losses or expiries.',
-                  icon: Icons.history_rounded,
-                )
-              else
-                ...metrics.recentClosed.map(
-                  (outcome) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: OutcomeChip(outcome: outcome),
-                  ),
-                ),
-              const SectionHeader(title: 'Methodology & exclusions'),
-              AppCard(
-                semanticLabel:
-                    'Performance methodology version ${metrics.methodologyVersion} and exclusions disclosure',
-                borderColor: AppColors.caution.withValues(alpha: 0.35),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.fact_check_outlined, color: AppColors.caution, size: 20),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: Text(
-                            'Methodology v${metrics.methodologyVersion}',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 9),
-                    const Text(
-                      'Ambiguous outcomes are reported separately above and treated conservatively as described by the API disclosure.',
-                      style: TextStyle(color: AppColors.textSecondary),
-                    ),
-                    const Divider(height: 25),
-                    SelectableText(
-                      metrics.exclusionsNote,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  ],
-                ),
+              CompactFinancialDisclaimerNotice(
+                disclaimer: metrics.financialDisclaimer,
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _PerformanceHeadline extends StatelessWidget {
+  const _PerformanceHeadline({required this.metrics});
+
+  final PerformanceMetrics metrics;
+
+  @override
+  Widget build(BuildContext context) {
+    final returnColor = metrics.averageReturn > 0
+        ? AppColors.positive
+        : metrics.averageReturn < 0
+            ? AppColors.negative
+            : AppColors.textSecondary;
+    return AppCard(
+      semanticLabel:
+          '${_dateRangeLabel(metrics.rangeLabel)}, completed sample ${metrics.completedCount}, '
+          '${metrics.wins} wins, ${metrics.losses} losses, '
+          'TP1 hit rate ${(metrics.tp1HitRate * 100).round()} percent, '
+          'average normalized return ${metrics.averageReturn.toStringAsFixed(1)} percent',
+      gradient: AppGradients.surfaceGlow,
+      borderColor: AppColors.brandPrimary.withValues(alpha: 0.35),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _dateRangeLabel(metrics.rangeLabel).toUpperCase(),
+                  style: const TextStyle(
+                    color: AppColors.brandTealBright,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+              Text(
+                'COMPLETED n=${metrics.completedCount}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+          const SizedBox(height: 13),
+          LayoutBuilder(
+            builder: (context, _) {
+              final stack = MediaQuery.textScalerOf(context).scale(1) > 1.35;
+              final items = [
+                _WinsLossesMetric(
+                  wins: metrics.wins,
+                  losses: metrics.losses,
+                ),
+                _HeadlineMetric(
+                  label: 'TP1 hit rate',
+                  value: '${(metrics.tp1HitRate * 100).round()}%',
+                  detail:
+                      '${metrics.tp1HitCount} of ${metrics.tp1Eligible}',
+                  color: AppColors.positive,
+                  icon: Icons.flag_outlined,
+                ),
+                _HeadlineMetric(
+                  label: 'Avg normalized',
+                  value:
+                      '${metrics.averageReturn > 0 ? '+' : ''}${metrics.averageReturn.toStringAsFixed(1)}%',
+                  detail: '${metrics.returnRecords.length} return records',
+                  color: returnColor,
+                  icon: metrics.averageReturn < 0
+                      ? Icons.arrow_downward_rounded
+                      : Icons.arrow_upward_rounded,
+                ),
+              ];
+              if (stack) {
+                return Column(
+                  children: [
+                    for (var index = 0; index < items.length; index++) ...[
+                      items[index],
+                      if (index != items.length - 1)
+                        const Divider(height: 18),
+                    ],
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var index = 0; index < items.length; index++) ...[
+                    Expanded(child: items[index]),
+                    if (index != items.length - 1)
+                      const SizedBox(width: 9),
+                  ],
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WinsLossesMetric extends StatelessWidget {
+  const _WinsLossesMetric({required this.wins, required this.losses});
+
+  final int wins;
+  final int losses;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: '$wins wins and $losses losses',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('WINS / LOSSES', style: TextStyle(color: AppColors.textMuted, fontSize: 9, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 5),
+          Wrap(
+            spacing: 5,
+            children: [
+              Text('↑ $wins', style: const TextStyle(color: AppColors.positive, fontSize: 18, fontWeight: FontWeight.w900)),
+              Text('↓ $losses', style: const TextStyle(color: AppColors.negative, fontSize: 18, fontWeight: FontWeight.w900)),
+            ],
+          ),
+          Text('completed outcomes', style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeadlineMetric extends StatelessWidget {
+  const _HeadlineMetric({
+    required this.label,
+    required this.value,
+    required this.detail,
+    required this.color,
+    required this.icon,
+  });
+
+  final String label;
+  final String value;
+  final String detail;
+  final Color color;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: '$label $value, $detail',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label.toUpperCase(), style: const TextStyle(color: AppColors.textMuted, fontSize: 9, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 5),
+          Row(
+            children: [
+              Icon(icon, color: color, size: 16),
+              const SizedBox(width: 4),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(value, style: TextStyle(color: color, fontSize: 18, fontWeight: FontWeight.w900)),
+                ),
+              ),
+            ],
+          ),
+          Text(detail, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ),
+    );
+  }
+}
+
+class _PrimaryPerformanceChart extends StatelessWidget {
+  const _PrimaryPerformanceChart({required this.metrics});
+
+  final PerformanceMetrics metrics;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      semanticLabel:
+          'Normalized return chart for ${_dateRangeLabel(metrics.rangeLabel)} with ${metrics.returnRecords.length} records',
+      gradient: AppGradients.surfaceGlow,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'NORMALIZED RETURN · ${_dateRangeLabel(metrics.rangeLabel).toUpperCase()}',
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 10, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 12),
+          if (metrics.returnRecords.isEmpty)
+            const PerformanceCurveEmptyState()
+          else
+            PerformanceCurve(outcomes: metrics.returnRecords),
+        ],
+      ),
+    );
+  }
+}
+
+class _PerformanceEmptyState extends StatelessWidget {
+  const _PerformanceEmptyState({required this.metrics});
+
+  final PerformanceMetrics metrics;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      key: const Key('performance-empty-state'),
+      semanticLabel:
+          'No completed setups in ${_dateRangeLabel(metrics.rangeLabel)}',
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 34),
+      child: Column(
+        children: [
+          const Icon(Icons.hourglass_empty_rounded, color: AppColors.textMuted, size: 42),
+          const SizedBox(height: 14),
+          Text('No completed setups', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 7),
+          Text(
+            '${_dateRangeLabel(metrics.rangeLabel)} · sample n=0. Results will appear after a triggered setup reaches a completed outcome.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailedAnalytics extends StatelessWidget {
+  const _DetailedAnalytics({required this.metrics});
+
+  final PerformanceMetrics metrics;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: ExpansionTile(
+        key: const Key('detailed-analytics'),
+        shape: const Border(),
+        collapsedShape: const Border(),
+        leading: const Icon(Icons.analytics_outlined, color: AppColors.brandTealBright),
+        title: const Text('Detailed analytics'),
+        subtitle: const Text('Segments, distribution, closed setups and method'),
+        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+        children: [
+          const SectionHeader(title: 'Record details'),
+          _RecordHeader(metrics: metrics),
+          const SectionHeader(title: 'Core metrics'),
+          _MetricGrid(metrics: metrics),
+          const SectionHeader(title: 'Win / loss chart'),
+          AppCard(
+            semanticLabel:
+                'Win loss chart: ${metrics.wins} wins, ${metrics.losses} headline losses, ${metrics.ambiguousCount} ambiguous',
+            child: OutcomeBar(
+              wins: metrics.wins,
+              losses: metrics.outcomeDistribution[SignalOutcome.loss] ?? 0,
+              ambiguous: metrics.ambiguousCount,
+            ),
+          ),
+          const SectionHeader(title: 'Outcome distribution'),
+          AppCard(
+            semanticLabel:
+                'Outcome distribution for ${_dateRangeLabel(metrics.rangeLabel)}',
+            child: _OutcomeDistribution(metrics: metrics),
+          ),
+          const SectionHeader(title: 'Target hit rates'),
+          AppCard(
+            semanticLabel:
+                'Target hit rates for ${_dateRangeLabel(metrics.rangeLabel)}',
+            child: _TargetRates(metrics: metrics),
+          ),
+          const SectionHeader(title: 'Monthly breakdown'),
+          _MonthlyBreakdown(outcomes: metrics.closedRecords),
+          const SectionHeader(title: 'Long vs short'),
+          _DirectionComparison(outcomes: metrics.closedRecords),
+          const SectionHeader(title: 'Spot vs futures'),
+          _MarketTypeComparison(metrics: metrics),
+          const SectionHeader(title: 'Best & worst setup'),
+          _BestWorst(outcomes: metrics.returnRecords),
+          const SectionHeader(title: 'Recent closed signals'),
+          if (metrics.recentClosed.isEmpty)
+            const EmptyStateView(
+              title: 'No recent closed setups',
+              message:
+                  'Closed signals will appear here without hiding losses or expiries.',
+              icon: Icons.history_rounded,
+            )
+          else
+            ...metrics.recentClosed.map(
+              (outcome) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: OutcomeChip(outcome: outcome),
+              ),
+            ),
+          const SectionHeader(title: 'Methodology & exclusions'),
+          AppCard(
+            semanticLabel:
+                'Performance methodology version ${metrics.methodologyVersion} and exclusions disclosure',
+            borderColor: AppColors.caution.withValues(alpha: 0.35),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Methodology v${metrics.methodologyVersion}',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 9),
+                const Text(
+                  'Ambiguous outcomes remain separate and are treated conservatively in headline metrics.',
+                ),
+                const Divider(height: 25),
+                SelectableText(metrics.exclusionsNote),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

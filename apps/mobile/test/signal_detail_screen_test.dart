@@ -45,20 +45,45 @@ void main() {
     expect(find.byType(LoadingSkeleton), findsNothing);
     expect(find.text('Signal not found'), findsNothing);
     expect(find.text('BTC/USDT'), findsOneWidget);
+    expect(find.byKey(const Key('signal-overview-essentials')), findsOneWidget);
+    expect(find.text('ENTRY ZONE'), findsOneWidget);
+    expect(find.text('TP1'), findsOneWidget);
+    expect(find.text('STOP LOSS'), findsOneWidget);
+    expect(find.byType(CandlestickChart), findsNothing);
+
+    await tester.tap(find.text('Chart'));
+    await settleAsyncContent(tester);
     expect(find.byType(CandlestickChart), findsOneWidget);
     expect(find.text('DEVELOPMENT CANDLES'), findsOneWidget);
+
+    await tester.tap(find.text('Overview'));
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.byType(CompactFinancialDisclaimerNotice),
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    final compact = find.byType(CompactFinancialDisclaimerNotice);
+    expect(compact, findsOneWidget);
+    await tester.tap(compact);
+    await tester.pumpAndSettle();
     final disclaimer = find.byType(FinancialDisclaimerNotice);
     expect(disclaimer, findsOneWidget);
     expect(
       tester.widget<FinancialDisclaimerNotice>(disclaimer).disclaimer,
       fixtureFinancialDisclaimer,
     );
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('Rationale'),
-      120,
+      find.text('History & transparency'),
+      -260,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Rationale'), findsOneWidget);
+    await tester.tap(find.text('History & transparency'));
+    await tester.pump();
+    expect(find.text('HISTORY & TRANSPARENCY'), findsOneWidget);
+    expect(find.textContaining('Breakout retest'), findsOneWidget);
   });
 
   testWidgets('incomplete OHLC range visibly falls back to setup diagram', (
@@ -135,6 +160,8 @@ void main() {
     );
     await settleAsyncContent(tester);
 
+    await tester.tap(find.text('Chart'));
+    await settleAsyncContent(tester);
     expect(find.text('OHLC RANGE INCOMPLETE'), findsOneWidget);
     expect(find.byType(CandlestickChart), findsNothing);
     expect(find.textContaining('Gaps were not filled'), findsOneWidget);

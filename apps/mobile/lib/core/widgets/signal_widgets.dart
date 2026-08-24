@@ -6,7 +6,6 @@ import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import 'common_widgets.dart';
 import 'metric_charts.dart';
-import 'setup_chart.dart';
 
 class SignalCard extends StatelessWidget {
   const SignalCard({
@@ -36,8 +35,10 @@ class SignalCard extends StatelessWidget {
       onTap: onTap,
       semanticLabel:
           '${signal.instrument.pairLabel}, ${signal.instrument.exchange}, '
-          '${signal.direction.label}, ${signal.status.label}, ${signal.riskLevel.label} risk',
-      padding: EdgeInsets.all(compact ? 14 : 16),
+          '${signal.direction.label}, ${signal.status.label}, entry ${signal.entryZoneLabel}, '
+          'nearest target ${signal.nearestTarget}, stop loss ${signal.stopLoss}, '
+          'published ${formatRelativeAge(signal.publishedAt)}',
+      padding: EdgeInsets.all(compact ? 13 : 14),
       gradient: compact ? AppGradients.surfaceGlow : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -45,8 +46,8 @@ class SignalCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CoinAvatar(symbol: signal.instrument.symbol, size: compact ? 38 : 44),
-              const SizedBox(width: 11),
+              CoinAvatar(symbol: signal.instrument.symbol, size: 38),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -54,12 +55,12 @@ class SignalCard extends StatelessWidget {
                     Text(
                       signal.instrument.pairLabel,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontSize: compact ? 18 : 20,
+                            fontSize: 19,
                           ),
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 2),
                     Text(
-                      '${signal.instrument.exchange.toUpperCase()}  ·  ${signal.timeframe}',
+                      signal.instrument.exchange.toUpperCase(),
                       style: const TextStyle(
                         color: AppColors.textMuted,
                         fontSize: 10,
@@ -71,112 +72,134 @@ class SignalCard extends StatelessWidget {
                 ),
               ),
               StatusBadge(
-                label: signal.instrument.marketType?.label ?? 'Unclassified',
-                icon: switch (signal.instrument.marketType) {
-                  MarketType.spot => Icons.hexagon_outlined,
-                  MarketType.futures => Icons.candlestick_chart_outlined,
-                  null => Icons.help_outline_rounded,
-                },
-                tone: BadgeTone.neutral,
+                label: signal.direction.label,
+                icon: isLong
+                    ? Icons.north_east_rounded
+                    : Icons.south_east_rounded,
+                tone: directionTone,
               ),
             ],
           ),
-          const SizedBox(height: 13),
-          Wrap(
-            spacing: 7,
-            runSpacing: 7,
+          const SizedBox(height: 9),
+          Row(
             children: [
-              StatusBadge(
-                label: signal.direction.label,
-                icon: isLong ? Icons.north_east_rounded : Icons.south_east_rounded,
-                tone: directionTone,
-              ),
               StatusBadge(
                 label: signal.status.label,
                 icon: _statusIcon(signal.status),
                 tone: statusTone,
               ),
-              StatusBadge(
-                label: '${signal.riskLevel.label} risk',
-                icon: Icons.shield_outlined,
-                tone: BadgeTone.caution,
-              ),
-            ],
-          ),
-          if (!compact) ...[
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              decoration: BoxDecoration(
-                color: AppColors.backgroundRaised,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    flex: 5,
-                    child: LabelValue(
-                      label: 'Entry zone',
-                      value: signal.entryZoneLabel,
-                      icon: Icons.horizontal_rule,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 3,
-                    child: LabelValue(
-                      label: 'TP1 target',
-                      value: signal.nearestTarget,
-                      valueColor: AppColors.positive,
-                      icon: Icons.flag_outlined,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 3,
-                    child: LabelValue(
-                      label: 'Stop loss',
-                      value: signal.stopLoss,
-                      valueColor: AppColors.negative,
-                      icon: Icons.block_outlined,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: 14),
-          SetupProgress(signal: signal),
-          const SizedBox(height: 11),
-          Row(
-            children: [
-              Icon(Icons.schedule, size: 13, color: AppColors.textMuted),
+              const Spacer(),
+              const Icon(Icons.schedule, size: 13, color: AppColors.textMuted),
               const SizedBox(width: 5),
-              Expanded(
+              Flexible(
                 child: Text(
-                  'Published ${formatRelativeAge(signal.publishedAt)}',
+                  formatRelativeAge(signal.publishedAt),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
-              if (onTap != null)
-                const Row(
-                  children: [
-                    Text(
-                      'VIEW SETUP',
-                      style: TextStyle(
-                        color: AppColors.brandTealBright,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.7,
-                      ),
-                    ),
-                    SizedBox(width: 3),
-                    Icon(Icons.arrow_forward_rounded, size: 14, color: AppColors.brandTealBright),
-                  ],
-                ),
             ],
+          ),
+          const SizedBox(height: 11),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.backgroundRaised,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: _QuickSignalLevels(signal: signal),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickSignalLevels extends StatelessWidget {
+  const _QuickSignalLevels({required this.signal});
+
+  final SignalSummary signal;
+
+  @override
+  Widget build(BuildContext context) {
+    final levels = [
+      _QuickSignalLevel(label: 'Entry', value: signal.entryZoneLabel),
+      _QuickSignalLevel(
+        label: 'TP1',
+        value: signal.nearestTarget,
+        color: AppColors.positive,
+      ),
+      _QuickSignalLevel(
+        label: 'Stop',
+        value: signal.stopLoss,
+        color: AppColors.negative,
+      ),
+    ];
+    final stack = MediaQuery.textScalerOf(context).scale(1) > 1.35;
+    if (stack) {
+      return Column(
+        children: [
+          for (var index = 0; index < levels.length; index++) ...[
+            levels[index],
+            if (index != levels.length - 1) const SizedBox(height: 8),
+          ],
+        ],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(flex: 5, child: levels[0]),
+        const SizedBox(width: 8),
+        Expanded(flex: 3, child: levels[1]),
+        const SizedBox(width: 8),
+        Expanded(flex: 3, child: levels[2]),
+      ],
+    );
+  }
+}
+
+class _QuickSignalLevel extends StatelessWidget {
+  const _QuickSignalLevel({
+    required this.label,
+    required this.value,
+    this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: '$label $value',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label.toUpperCase(),
+            style: const TextStyle(
+              color: AppColors.textMuted,
+              fontSize: 9,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.6,
+            ),
+          ),
+          const SizedBox(height: 3),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: TextStyle(
+                color: color ?? AppColors.textPrimary,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ),
         ],
       ),

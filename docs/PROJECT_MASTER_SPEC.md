@@ -38,13 +38,14 @@ Already installed an older version. Needs a stable upgrade, a clear explanation 
 
 ## 4. Main navigation
 
-Use five primary destinations:
+Use four primary destinations:
 
 1. **Home**
 2. **Signals**
 3. **Performance**
 4. **Watchlist**
-5. **Settings**
+
+Settings remains fully available from the top-right app-bar action on every primary destination.
 
 ## 5. Functional scope
 
@@ -72,6 +73,8 @@ Filters:
 - Risk: Low / Medium / High
 - Pair search
 
+Active / Closed / All remain visible. Pair search expands from a search action, and the other filters are configured through one Filters bottom sheet.
+
 Sort defaults:
 
 - Active: newest first, then urgency
@@ -80,15 +83,14 @@ Sort defaults:
 Every card shows:
 
 - pair and source exchange
-- spot or futures
 - long or short
 - current status
 - entry zone
 - nearest target
 - stop loss
-- risk label
 - publication time
-- compact progress indicator
+
+Market type, risk, timeframe, progress, and full chart detail remain available on Signal Detail without making feed cards dense.
 
 ### 5.3 Signal detail
 

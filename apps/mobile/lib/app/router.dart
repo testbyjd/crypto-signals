@@ -23,7 +23,6 @@ class AppShell extends StatelessWidget {
     _NavTab(label: 'Signals', icon: Icons.list_alt_outlined, selectedIcon: Icons.list_alt),
     _NavTab(label: 'Performance', icon: Icons.insights_outlined, selectedIcon: Icons.insights),
     _NavTab(label: 'Watchlist', icon: Icons.star_outline, selectedIcon: Icons.star),
-    _NavTab(label: 'Settings', icon: Icons.settings_outlined, selectedIcon: Icons.settings),
   ];
 
   @override
@@ -252,15 +251,13 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/settings',
-                builder: (context, state) => const SettingsScreen(),
-              ),
-            ],
-          ),
         ],
+      ),
+      GoRoute(
+        path: '/settings',
+        builder: (context, state) => const CenteredShell(
+          child: SettingsScreen(),
+        ),
       ),
     ],
   );

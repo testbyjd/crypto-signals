@@ -30,6 +30,20 @@ Read `START_HERE.md` first. The product and release scope are locked by `PROJECT
 - All public APIs must be versioned under `/v1`.
 - Generate and maintain an OpenAPI contract.
 
+## Permanent UI density rule
+
+**SIMPLE BY DEFAULT. ADVANCED ON DEMAND.** Do not implement this as a mode or setting; it is the standard information architecture.
+
+- Home starts with the newest active signal before market analysis, secondary content, or legal copy.
+- Signals keeps lifecycle tabs visible, expands search on request, and uses one Filters action for market/direction/risk.
+- Signal Detail keeps its complete data set but separates Overview, Chart, and History & transparency.
+- Performance defaults to the selected range, completed sample, wins/losses, TP1 rate, average normalized return, and one chart; all other breakdowns are on demand.
+- Watchlist uses compact rows that show at least four assets on a normal phone.
+- Bottom navigation is Home, Signals, Performance, and Watchlist. Settings is an app-bar action.
+- Primary screens use the compact `Informational only · Not financial advice` notice. Full copy remains in onboarding, Settings, public legal pages, and the one-tap notice sheet. Placement is subject to legal review.
+- Preserve the gain/loss and target/stop semantic colors, explicit text/icons, 1.6× text-scale clamp, screen-reader order, and 360×800 first-viewport assertions.
+- Do not reintroduce large pre-signal Market Pulse blocks, oversized ticker/watchlist cards, permanently expanded search, parallel filter controls, repeated full disclaimer cards, redundant card buttons, or a single long Signal Detail/Performance dashboard.
+
 ## Scope protection
 
 Do not add any of the following to the recovery release:
