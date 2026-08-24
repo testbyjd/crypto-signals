@@ -211,6 +211,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /markets/instruments:
+    get:
+      summary: Enabled instruments supported by the public market catalogue
+      operationId: getMarketInstruments
+      tags: [Public]
+      responses:
+        '200':
+          description: Addable instrument list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportedInstrumentListResponse'
   /content/daily-brief:
     get:
       summary: Published daily brief
@@ -1163,6 +1175,31 @@ components:
             $ref: '#/components/schemas/Ticker'
         meta:
           $ref: '#/components/schemas/MarketMeta'
+    SupportedInstrumentListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupportedInstrument'
+        meta:
+          $ref: '#/components/schemas/Meta'
+    SupportedInstrument:
+      type: object
+      required: [symbol, exchange, marketType, baseAsset, quoteAsset]
+      properties:
+        symbol:
+          type: string
+        exchange:
+          type: string
+        marketType:
+          type: string
+          enum: [SPOT, FUTURES]
+        baseAsset:
+          type: string
+        quoteAsset:
+          type: string
     Ticker:
       type: object
       required: [symbol, exchange, lastPrice, cachedAt, provider, marketSnapshot]

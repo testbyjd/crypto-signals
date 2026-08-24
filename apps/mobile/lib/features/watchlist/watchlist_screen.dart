@@ -7,7 +7,6 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/metric_charts.dart';
-import '../../data/fixtures/fixture_data.dart';
 import '../../data/models/enums.dart';
 import '../../data/models/models.dart';
 
@@ -38,46 +37,108 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('ADD A MARKET', style: Theme.of(context).textTheme.headlineSmall),
+                Text(
+                  'ADD A MARKET',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
                 const SizedBox(height: 6),
-                Text('Track supported crypto pairs locally on this device.', style: Theme.of(context).textTheme.bodyMedium),
+                Text(
+                  'Track supported crypto pairs locally on this device.',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
                 const SizedBox(height: 14),
                 TextField(
                   autofocus: true,
                   decoration: const InputDecoration(
                     hintText: 'Search symbol',
-                    prefixIcon: Icon(Icons.search_rounded, color: AppColors.brandTealBright),
+                    prefixIcon: Icon(
+                      Icons.search_rounded,
+                      color: AppColors.brandTealBright,
+                    ),
                   ),
                   onChanged: (value) => query.value = value,
                 ),
                 const SizedBox(height: 12),
-                ValueListenableBuilder<String>(
-                  valueListenable: query,
-                  builder: (context, search, _) {
-                    final results = fixtureSearchableInstruments.where((item) {
-                      if (search.isEmpty) return true;
-                      final normalized = search.toLowerCase();
-                      return item.symbol.toLowerCase().contains(normalized) ||
-                          item.pairLabel.toLowerCase().contains(normalized);
-                    });
-                    return SizedBox(
-                      height: 260,
-                      child: ListView(
-                        children: results.map((instrument) {
-                          return ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: CoinAvatar(symbol: instrument.symbol, size: 38),
-                            title: Text(instrument.pairLabel),
-                            subtitle: Text(
-                              '${instrument.exchange} · ${instrument.marketType?.label ?? 'Unclassified'}',
+                Consumer(
+                  builder: (context, sheetRef, _) {
+                    final instrumentsAsync = sheetRef.watch(
+                      supportedInstrumentsProvider,
+                    );
+                    return ValueListenableBuilder<String>(
+                      valueListenable: query,
+                      builder: (context, search, _) => SizedBox(
+                        height: 260,
+                        child: instrumentsAsync.when(
+                          loading: () =>
+                              const Center(child: CircularProgressIndicator()),
+                          error: (error, _) => Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text(
+                                  'Supported markets are unavailable.',
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 8),
+                                TextButton(
+                                  onPressed: () => sheetRef.invalidate(
+                                    supportedInstrumentsProvider,
+                                  ),
+                                  child: const Text('Try again'),
+                                ),
+                              ],
                             ),
-                            trailing: const Icon(Icons.add_circle_outline, color: AppColors.brandTealBright),
-                            onTap: () {
-                              ref.read(watchlistItemsStateProvider.notifier).addInstrument(instrument);
-                              Navigator.pop(context);
-                            },
-                          );
-                        }).toList(),
+                          ),
+                          data: (instruments) {
+                            final normalized = search.trim().toLowerCase();
+                            final results = instruments
+                                .where((item) {
+                                  if (normalized.isEmpty) return true;
+                                  return item.symbol.toLowerCase().contains(
+                                        normalized,
+                                      ) ||
+                                      item.pairLabel.toLowerCase().contains(
+                                        normalized,
+                                      );
+                                })
+                                .toList(growable: false);
+                            if (results.isEmpty) {
+                              return const Center(
+                                child: Text('No supported markets found.'),
+                              );
+                            }
+                            return ListView.builder(
+                              itemCount: results.length,
+                              itemBuilder: (context, index) {
+                                final instrument = results[index];
+                                return ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: CoinAvatar(
+                                    symbol: instrument.symbol,
+                                    size: 38,
+                                  ),
+                                  title: Text(instrument.pairLabel),
+                                  subtitle: Text(
+                                    '${instrument.exchange} · '
+                                    '${instrument.marketType?.label ?? 'Unclassified'}',
+                                  ),
+                                  trailing: const Icon(
+                                    Icons.add_circle_outline,
+                                    color: AppColors.brandTealBright,
+                                  ),
+                                  onTap: () {
+                                    sheetRef
+                                        .read(
+                                          watchlistItemsStateProvider.notifier,
+                                        )
+                                        .addInstrument(instrument);
+                                    Navigator.pop(context);
+                                  },
+                                );
+                              },
+                            );
+                          },
+                        ),
                       ),
                     );
                   },
@@ -122,19 +183,33 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('PRICE ALERT', style: Theme.of(context).textTheme.headlineSmall),
-                              Text(item.pairLabel, style: Theme.of(context).textTheme.bodyMedium),
+                              Text(
+                                'PRICE ALERT',
+                                style: Theme.of(
+                                  context,
+                                ).textTheme.headlineSmall,
+                              ),
+                              Text(
+                                item.pairLabel,
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
                             ],
                           ),
                         ),
-                        Switch(value: enabled, onChanged: (value) => setSheetState(() => enabled = value)),
+                        Switch(
+                          value: enabled,
+                          onChanged: (value) =>
+                              setSheetState(() => enabled = value),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 14),
                     TextField(
                       controller: controller,
                       enabled: enabled,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
                       decoration: const InputDecoration(
                         labelText: 'Alert price',
                         hintText: 'e.g. 64000.00',
@@ -145,12 +220,19 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
                     const Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.phone_android_rounded, size: 16, color: AppColors.textMuted),
+                        Icon(
+                          Icons.phone_android_rounded,
+                          size: 16,
+                          color: AppColors.textMuted,
+                        ),
                         SizedBox(width: 7),
                         Expanded(
                           child: Text(
                             'This alert is stored on this device only.',
-                            style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                            style: TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 12,
+                            ),
                           ),
                         ),
                       ],
@@ -160,7 +242,9 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
                       width: double.infinity,
                       child: FilledButton(
                         onPressed: () {
-                          ref.read(watchlistItemsStateProvider.notifier).updateAlert(
+                          ref
+                              .read(watchlistItemsStateProvider.notifier)
+                              .updateAlert(
                                 item.symbol,
                                 alertEnabled: enabled,
                                 alertPrice: controller.text.trim(),
@@ -217,7 +301,8 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
               icon: Icons.star_outline,
             );
           }
-          final showStatus = scenario == FixtureScenario.offline ||
+          final showStatus =
+              scenario == FixtureScenario.offline ||
               scenario == FixtureScenario.stale;
           return RefreshIndicator(
             color: AppColors.brandPrimary,
@@ -263,22 +348,30 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
 }
 
 class _MarketCard extends StatelessWidget {
-  const _MarketCard({required this.item, required this.onConfigureAlert, required this.onRemove});
+  const _MarketCard({
+    required this.item,
+    required this.onConfigureAlert,
+    required this.onRemove,
+  });
   final WatchlistItem item;
   final VoidCallback onConfigureAlert;
   final VoidCallback onRemove;
 
   @override
   Widget build(BuildContext context) {
-    final movement = double.tryParse(item.changePercent24h.trim().replaceFirst('+', '')) ?? 0;
+    final movement =
+        double.tryParse(item.changePercent24h.trim().replaceFirst('+', '')) ??
+        0;
     final positive = movement > 0;
     final negative = movement < 0;
     final color = positive
         ? AppColors.positive
         : negative
-            ? AppColors.negative
-            : AppColors.textSecondary;
-    final movementLabel = movement == 0 ? item.changePercent24h : signedChangeLabel(item.changePercent24h);
+        ? AppColors.negative
+        : AppColors.textSecondary;
+    final movementLabel = movement == 0
+        ? item.changePercent24h
+        : signedChangeLabel(item.changePercent24h);
     return AppCard(
       semanticLabel:
           '${item.pairLabel}, current price ${item.price}, 24 hour change $movementLabel percent, '
@@ -326,8 +419,8 @@ class _MarketCard extends StatelessWidget {
                   positive
                       ? Icons.arrow_upward_rounded
                       : negative
-                          ? Icons.arrow_downward_rounded
-                          : Icons.horizontal_rule_rounded,
+                      ? Icons.arrow_downward_rounded
+                      : Icons.horizontal_rule_rounded,
                   color: color,
                   size: 14,
                 ),
@@ -399,10 +492,7 @@ class _MarketCard extends StatelessWidget {
                 if (value == 'remove') onRemove();
               },
               itemBuilder: (_) => const [
-                PopupMenuItem(
-                  value: 'alert',
-                  child: Text('Configure alert'),
-                ),
+                PopupMenuItem(value: 'alert', child: Text('Configure alert')),
                 PopupMenuItem(
                   value: 'remove',
                   child: Text('Remove from watchlist'),

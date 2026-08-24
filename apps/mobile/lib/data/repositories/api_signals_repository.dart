@@ -11,8 +11,8 @@ class ApiSignalsRepository implements SignalsRepository {
   ApiSignalsRepository({
     required ApiClient apiClient,
     required AppDatabase database,
-  })  : _apiClient = apiClient,
-        _database = database;
+  }) : _apiClient = apiClient,
+       _database = database;
 
   final ApiClient _apiClient;
   final AppDatabase _database;
@@ -20,6 +20,7 @@ class ApiSignalsRepository implements SignalsRepository {
   static const _bootstrapCacheKey = 'bootstrap';
   static const _homeCacheKey = 'home';
   static const _legalCacheKey = 'legal';
+  static const _supportedInstrumentsCacheKey = 'supported-instruments';
 
   @override
   Future<MarketDataState> fetchMarketDataState({
@@ -35,7 +36,10 @@ class ApiSignalsRepository implements SignalsRepository {
       if (!isNetworkFailure(error)) rethrow;
       final cached = await _database.readEntry(_bootstrapCacheKey);
       if (cached == null) {
-        throw ApiException('Unable to determine the market-data source.', cause: error);
+        throw ApiException(
+          'Unable to determine the market-data source.',
+          cause: error,
+        );
       }
       final bootstrap = unwrapData(cached);
       final marketData = bootstrap['marketData'] as Map<String, dynamic>? ?? {};
@@ -44,7 +48,9 @@ class ApiSignalsRepository implements SignalsRepository {
   }
 
   @override
-  Future<HomeData> fetchHome({FixtureScenario scenario = FixtureScenario.normal}) async {
+  Future<HomeData> fetchHome({
+    FixtureScenario scenario = FixtureScenario.normal,
+  }) async {
     try {
       final bootstrapEnvelope = await _apiClient.getJson('/bootstrap');
       final homeEnvelope = await _apiClient.getJson('/home');
@@ -55,7 +61,9 @@ class ApiSignalsRepository implements SignalsRepository {
       final home = unwrapData(homeEnvelope);
       DailyBrief? dailyBrief;
       if (bootstrap['dailyBrief'] is Map<String, dynamic>) {
-        dailyBrief = mapDailyBrief(bootstrap['dailyBrief'] as Map<String, dynamic>);
+        dailyBrief = mapDailyBrief(
+          bootstrap['dailyBrief'] as Map<String, dynamic>,
+        );
       }
 
       return mapHomeData(
@@ -120,7 +128,10 @@ class ApiSignalsRepository implements SignalsRepository {
       }
       final cached = await _database.readEntry(cacheKey);
       if (cached == null) {
-        throw ApiException('Unable to load signals while offline.', cause: error);
+        throw ApiException(
+          'Unable to load signals while offline.',
+          cause: error,
+        );
       }
       return unwrapList(cached).map(mapSignalSummary).toList();
     }
@@ -145,7 +156,10 @@ class ApiSignalsRepository implements SignalsRepository {
       }
       final cached = await _database.readEntry(cacheKey);
       if (cached == null) {
-        throw ApiException('Unable to load signal detail while offline.', cause: error);
+        throw ApiException(
+          'Unable to load signal detail while offline.',
+          cause: error,
+        );
       }
       return mapSignalDetail(unwrapData(cached));
     }
@@ -165,7 +179,10 @@ class ApiSignalsRepository implements SignalsRepository {
       if (!isNetworkFailure(error)) rethrow;
       final cached = await _database.readEntry(cacheKey);
       if (cached == null) {
-        throw ApiException('Candle data is unavailable while offline.', cause: error);
+        throw ApiException(
+          'Candle data is unavailable while offline.',
+          cause: error,
+        );
       }
       return mapSignalCandleSeries(cached).asDeviceCache();
     }
@@ -190,7 +207,10 @@ class ApiSignalsRepository implements SignalsRepository {
       }
       final cached = await _database.readEntry(cacheKey);
       if (cached == null) {
-        throw ApiException('Unable to load performance while offline.', cause: error);
+        throw ApiException(
+          'Unable to load performance while offline.',
+          cause: error,
+        );
       }
       return mapPerformanceMetrics(unwrapData(cached));
     }
@@ -202,8 +222,8 @@ class ApiSignalsRepository implements SignalsRepository {
     FixtureScenario scenario = FixtureScenario.normal,
   }) async {
     if (symbols.isEmpty) return const [];
-    final normalized = symbols.map((symbol) => symbol.toUpperCase()).toSet().toList()
-      ..sort();
+    final normalized =
+        symbols.map((symbol) => symbol.toUpperCase()).toSet().toList()..sort();
     final cacheKey = 'tickers:${normalized.join(',')}';
     try {
       final envelope = await _apiClient.getJson(
@@ -216,9 +236,33 @@ class ApiSignalsRepository implements SignalsRepository {
       if (!isNetworkFailure(error)) rethrow;
       final cached = await _database.readEntry(cacheKey);
       if (cached == null) {
-        throw ApiException('Unable to load market tickers while offline.', cause: error);
+        throw ApiException(
+          'Unable to load market tickers while offline.',
+          cause: error,
+        );
       }
       return unwrapList(cached).map(mapTicker).toList(growable: false);
+    }
+  }
+
+  @override
+  Future<List<Instrument>> fetchSupportedInstruments({
+    FixtureScenario scenario = FixtureScenario.normal,
+  }) async {
+    try {
+      final envelope = await _apiClient.getJson('/markets/instruments');
+      await _database.writeEntry(_supportedInstrumentsCacheKey, envelope);
+      return unwrapList(envelope).map(mapInstrument).toList(growable: false);
+    } catch (error) {
+      if (!isNetworkFailure(error)) rethrow;
+      final cached = await _database.readEntry(_supportedInstrumentsCacheKey);
+      if (cached == null) {
+        throw ApiException(
+          'Unable to load supported instruments while offline.',
+          cause: error,
+        );
+      }
+      return unwrapList(cached).map(mapInstrument).toList(growable: false);
     }
   }
 
@@ -244,10 +288,10 @@ class ApiSignalsRepository implements SignalsRepository {
   }
 
   String _statusParam(FeedFilterStatus status) => switch (status) {
-        FeedFilterStatus.active => 'active',
-        FeedFilterStatus.closed => 'closed',
-        FeedFilterStatus.all => 'all',
-      };
+    FeedFilterStatus.active => 'active',
+    FeedFilterStatus.closed => 'closed',
+    FeedFilterStatus.all => 'all',
+  };
 
   DateTime? _serverTime(Map<String, dynamic> envelope) {
     final meta = envelope['meta'];

@@ -220,6 +220,16 @@ Must return sample sizes and methodology version.
 GET /v1/markets/tickers?symbols=BTCUSDT,ETHUSDT
 ```
 
+### Supported instruments
+
+```http
+GET /v1/markets/instruments
+```
+
+Returns the backend-enabled, classified instrument catalogue used by the
+production Add Pair flow. The mobile client may use its last cached successful
+response while offline; fixture catalogues are development-only.
+
 ### Signal candles
 
 ```http

@@ -33,7 +33,9 @@ final installationServiceProvider = Provider<InstallationService>((ref) {
   );
 });
 
-final notificationCoordinatorProvider = Provider<NotificationCoordinator>((ref) {
+final notificationCoordinatorProvider = Provider<NotificationCoordinator>((
+  ref,
+) {
   return NotificationCoordinator(
     installationService: ref.watch(installationServiceProvider),
   );
@@ -41,9 +43,9 @@ final notificationCoordinatorProvider = Provider<NotificationCoordinator>((ref) 
 
 final dataSourceModeProvider =
     StateNotifierProvider<DataSourceModeNotifier, DataSourceMode>((ref) {
-  final prefs = ref.watch(sharedPreferencesProvider);
-  return DataSourceModeNotifier(prefs);
-});
+      final prefs = ref.watch(sharedPreferencesProvider);
+      return DataSourceModeNotifier(prefs);
+    });
 
 class DataSourceModeNotifier extends StateNotifier<DataSourceMode> {
   DataSourceModeNotifier(this._prefs) : super(_loadMode(_prefs));
@@ -65,7 +67,9 @@ class DataSourceModeNotifier extends StateNotifier<DataSourceMode> {
 
   Future<void> setMode(DataSourceMode mode) async {
     if (kReleaseMode && mode == DataSourceMode.fixture) {
-      throw StateError('Local fixture providers cannot run in production builds.');
+      throw StateError(
+        'Local fixture providers cannot run in production builds.',
+      );
     }
     await _prefs.setString(_key, mode.name);
     state = mode;
@@ -110,35 +114,49 @@ final marketDataStateProvider = FutureProvider<MarketDataState>((ref) async {
       .fetchMarketDataState(scenario: scenario);
 });
 
-final performanceProvider = FutureProvider.family<PerformanceMetrics, String>(
-  (ref, range) async {
-    final scenario = ref.watch(fixtureScenarioProvider);
-    if (scenario == FixtureScenario.loading) {
-      await Future<void>.delayed(const Duration(milliseconds: 800));
-    }
-    return ref.read(signalsRepositoryProvider).fetchPerformance(
-          range: range,
-          scenario: scenario,
-        );
-  },
-);
+final performanceProvider = FutureProvider.family<PerformanceMetrics, String>((
+  ref,
+  range,
+) async {
+  final scenario = ref.watch(fixtureScenarioProvider);
+  if (scenario == FixtureScenario.loading) {
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+  }
+  return ref
+      .read(signalsRepositoryProvider)
+      .fetchPerformance(range: range, scenario: scenario);
+});
 
-final watchlistMarketItemsProvider = FutureProvider<List<WatchlistItem>>((ref) async {
+final watchlistMarketItemsProvider = FutureProvider<List<WatchlistItem>>((
+  ref,
+) async {
   final scenario = ref.watch(fixtureScenarioProvider);
   final localItems = ref.watch(watchlistItemsStateProvider);
   if (localItems.isEmpty) return const [];
-  final tickers = await ref.read(signalsRepositoryProvider).fetchTickers(
+  final tickers = await ref
+      .read(signalsRepositoryProvider)
+      .fetchTickers(
         localItems.map((item) => item.symbol).toList(growable: false),
         scenario: scenario,
       );
   final bySymbol = {for (final ticker in tickers) ticker.symbol: ticker};
   return [
-    for (final item in localItems)
-      item.copyWith(ticker: bySymbol[item.symbol]),
+    for (final item in localItems) item.copyWith(ticker: bySymbol[item.symbol]),
   ];
 });
 
-final signalDetailProvider = FutureProvider.family<SignalDetail?, String>((ref, slug) async {
+final supportedInstrumentsProvider = FutureProvider<List<Instrument>>((ref) {
+  final scenario = ref.watch(fixtureScenarioProvider);
+  ref.watch(dataSourceModeProvider);
+  return ref
+      .read(signalsRepositoryProvider)
+      .fetchSupportedInstruments(scenario: scenario);
+});
+
+final signalDetailProvider = FutureProvider.family<SignalDetail?, String>((
+  ref,
+  slug,
+) async {
   final scenario = ref.watch(fixtureScenarioProvider);
   if (scenario == FixtureScenario.loading) {
     await Future<void>.delayed(const Duration(milliseconds: 800));
@@ -146,38 +164,46 @@ final signalDetailProvider = FutureProvider.family<SignalDetail?, String>((ref, 
   if (scenario == FixtureScenario.error) {
     throw Exception('Unable to load signal detail.');
   }
-  return ref.read(signalsRepositoryProvider).fetchSignalDetail(slug, scenario: scenario);
-});
-
-final signalCandlesProvider =
-    FutureProvider.family<SignalCandleSeries, String>((ref, slug) async {
-  final scenario = ref.watch(fixtureScenarioProvider);
   return ref
       .read(signalsRepositoryProvider)
-      .fetchSignalCandles(slug, scenario: scenario);
+      .fetchSignalDetail(slug, scenario: scenario);
 });
+
+final signalCandlesProvider = FutureProvider.family<SignalCandleSeries, String>(
+  (ref, slug) async {
+    final scenario = ref.watch(fixtureScenarioProvider);
+    return ref
+        .read(signalsRepositoryProvider)
+        .fetchSignalCandles(slug, scenario: scenario);
+  },
+);
 
 final legalContentProvider = FutureProvider<LegalContent>((ref) {
   return ref.watch(signalsRepositoryProvider).fetchLegalContent();
 });
 
 final signalsFeedProvider =
-    FutureProvider.family<List<SignalSummary>, SignalFeedFilters>((ref, filters) async {
-  final scenario = ref.watch(fixtureScenarioProvider);
-  if (scenario == FixtureScenario.loading) {
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-  }
-  if (scenario == FixtureScenario.error) {
-    throw Exception('Unable to load signals.');
-  }
-  return ref.read(signalsRepositoryProvider).fetchSignals(
-        status: filters.status,
-        marketType: filters.marketType,
-        direction: filters.direction,
-        risk: filters.risk,
-        search: filters.search,
-        scenario: scenario,
-      );
-});
+    FutureProvider.family<List<SignalSummary>, SignalFeedFilters>((
+      ref,
+      filters,
+    ) async {
+      final scenario = ref.watch(fixtureScenarioProvider);
+      if (scenario == FixtureScenario.loading) {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      }
+      if (scenario == FixtureScenario.error) {
+        throw Exception('Unable to load signals.');
+      }
+      return ref
+          .read(signalsRepositoryProvider)
+          .fetchSignals(
+            status: filters.status,
+            marketType: filters.marketType,
+            direction: filters.direction,
+            risk: filters.risk,
+            search: filters.search,
+            scenario: scenario,
+          );
+    });
 
 final pendingDeepLinkProvider = StateProvider<String?>((ref) => null);

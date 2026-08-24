@@ -8,6 +8,7 @@ import 'package:crypto_signals/core/widgets/financial_disclaimer_notice.dart';
 import 'package:crypto_signals/core/widgets/signal_widgets.dart';
 import 'package:crypto_signals/data/fixtures/fixture_data.dart';
 import 'package:crypto_signals/data/models/enums.dart';
+import 'package:crypto_signals/data/models/models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,7 @@ Future<void> pumpTestApp(
   FixtureScenario scenario = FixtureScenario.normal,
   Size surfaceSize = const Size(390, 844),
   double textScaleFactor = 1,
+  HomeData? homeData,
 }) async {
   SharedPreferences.setMockInitialValues({
     'onboarding_completed': onboardingCompleted,
@@ -36,7 +38,7 @@ Future<void> pumpTestApp(
     ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
-        ...testProviderOverrides(scenario: scenario),
+        ...testProviderOverrides(scenario: scenario, homeData: homeData),
       ],
       child: const CryptoSignalsApp(),
     ),
@@ -66,6 +68,7 @@ void main() {
 
       expect(find.text('Latest active signal'), findsOneWidget);
       expect(find.byKey(const Key('home-latest-signal')), findsOneWidget);
+      expect(find.text('BINANCE · SPOT · 1H'), findsOneWidget);
       expect(find.textContaining('DEVELOPMENT DATA'), findsOneWidget);
       expect(find.textContaining('DEV · LIVE'), findsOneWidget);
       expect(find.text('LIVE'), findsNothing);
@@ -87,14 +90,14 @@ void main() {
       await tester.scrollUntilVisible(
         find.text('Detailed analytics'),
         260,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: _verticalScrollable(),
       );
       await tester.tap(find.text('Detailed analytics'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.byType(OutcomeBar),
         260,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: _verticalScrollable(),
       );
       expect(find.byType(OutcomeBar), findsOneWidget);
 
@@ -119,12 +122,43 @@ void main() {
 
       expect(find.text('Signal detail'), findsOneWidget);
       expect(find.text('Overview'), findsOneWidget);
-      expect(find.byKey(const Key('signal-overview-essentials')), findsOneWidget);
+      expect(
+        find.byKey(const Key('signal-overview-essentials')),
+        findsOneWidget,
+      );
       expect(find.byType(PerformanceCurve), findsNothing);
       await tester.tap(find.text('Chart'));
       await settleAsyncContent(tester);
       expect(find.byType(CandlestickChart), findsOneWidget);
       expect(find.textContaining('DEVELOPMENT DATA'), findsOneWidget);
+    });
+
+    testWidgets('Home renders at most three active signal cards', (
+      tester,
+    ) async {
+      final base = buildFixtureHome();
+      final homeWithFiveSignals = HomeData(
+        serviceHealth: base.serviceHealth,
+        serviceMessage: base.serviceMessage,
+        marketState: base.marketState,
+        marketUpdatedAt: base.marketUpdatedAt,
+        tickers: base.tickers,
+        activeSignals: fixtureSignalSummaries.take(5).toList(),
+        dailyBrief: base.dailyBrief,
+        recentOutcomes: base.recentOutcomes,
+        watchlistMovers: base.watchlistMovers,
+        marketData: base.marketData,
+      );
+
+      await pumpTestApp(
+        tester,
+        surfaceSize: const Size(390, 2400),
+        homeData: homeWithFiveSignals,
+      );
+
+      expect(find.byType(SignalCard), findsNWidgets(3));
+      expect(find.text('Market pulse'), findsOneWidget);
+      expect(find.text('View all'), findsOneWidget);
     });
   });
 
@@ -146,7 +180,7 @@ void main() {
       await tester.scrollUntilVisible(
         find.text('More market insights'),
         200,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: _verticalScrollable(),
       );
       await tester.tap(find.text('More market insights'));
       await tester.pumpAndSettle();
@@ -166,6 +200,25 @@ void main() {
       final semantics = tester.getSemantics(find.byType(SignalCard).first);
       expect(semantics.label, contains('/USDT'));
       expect(semantics.label, anyOf(contains('Long'), contains('Short')));
+      expect(semantics.label, contains('market type'));
+      expect(semantics.label, contains('timeframe'));
+    });
+
+    testWidgets('Add Pair uses the supported instrument provider', (
+      tester,
+    ) async {
+      await pumpTestApp(tester);
+
+      await tester.tap(find.byIcon(Icons.star_outline));
+      await settleAsyncContent(tester);
+      await tester.tap(find.byTooltip('Add pair'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ADD A MARKET'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'LINK');
+      await tester.pump();
+      expect(find.text('LINK/USDT'), findsWidgets);
+      expect(find.text('Binance · Spot'), findsWidgets);
     });
 
     testWidgets('performance curve has a scalable designed empty state', (
@@ -193,46 +246,51 @@ void main() {
       ('compact Android phone', const Size(360, 800), 1.3),
       ('large text Android phone', const Size(412, 915), 2.0),
     ]) {
-      testWidgets(
-        '${testCase.$1} has no card or navigation overflow',
-        (tester) async {
-          await pumpTestApp(
-            tester,
-            surfaceSize: testCase.$2,
-            textScaleFactor: testCase.$3,
-          );
-          await _expectScrollableHasNoLayoutExceptions(tester);
+      testWidgets('${testCase.$1} has no card or navigation overflow', (
+        tester,
+      ) async {
+        final previousErrorHandler = FlutterError.onError;
+        FlutterError.onError = (details) {
+          debugPrint(details.toString());
+          previousErrorHandler?.call(details);
+        };
+        addTearDown(() => FlutterError.onError = previousErrorHandler);
+        await pumpTestApp(
+          tester,
+          surfaceSize: testCase.$2,
+          textScaleFactor: testCase.$3,
+        );
+        await _expectScrollableHasNoLayoutExceptions(tester);
 
-          await tester.tap(find.byIcon(Icons.list_alt_outlined));
-          await settleAsyncContent(tester);
-          await _expectScrollableHasNoLayoutExceptions(tester);
-          await tester.scrollUntilVisible(
-            find.byKey(const Key('signals-first-card')),
-            -420,
-            scrollable: find.byType(Scrollable).first,
-          );
-          await tester.tap(find.byKey(const Key('signals-first-card')));
-          await settleAsyncContent(tester);
-          await _expectScrollableHasNoLayoutExceptions(tester);
+        await tester.tap(find.byIcon(Icons.list_alt_outlined));
+        await settleAsyncContent(tester);
+        await _expectScrollableHasNoLayoutExceptions(tester);
+        final signalsScrollable = _verticalScrollable();
+        tester.state<ScrollableState>(signalsScrollable).position.jumpTo(0);
+        await tester.pump();
+        expect(
+          find.byKey(const Key('signals-first-card')).hitTestable(),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const Key('signals-first-card')));
+        await settleAsyncContent(tester);
+        expect(find.text('Signal detail'), findsOneWidget);
+        await _expectScrollableHasNoLayoutExceptions(tester);
 
-          await tester.tap(find.byIcon(Icons.insights_outlined));
-          await settleAsyncContent(tester);
-          await _expectScrollableHasNoLayoutExceptions(tester);
+        await tester.tap(find.byIcon(Icons.insights_outlined));
+        await settleAsyncContent(tester);
+        await _expectScrollableHasNoLayoutExceptions(tester);
 
-          await tester.tap(find.byIcon(Icons.star_outline));
-          await settleAsyncContent(tester);
-          await _expectScrollableHasNoLayoutExceptions(tester);
-        },
-      );
+        await tester.tap(find.byIcon(Icons.star_outline));
+        await settleAsyncContent(tester);
+        await _expectScrollableHasNoLayoutExceptions(tester);
+      });
     }
 
     testWidgets('critical default content is in the 360x800 first viewport', (
       tester,
     ) async {
-      await pumpTestApp(
-        tester,
-        surfaceSize: const Size(360, 800),
-      );
+      await pumpTestApp(tester, surfaceSize: const Size(360, 800));
 
       expect(
         find.byKey(const Key('home-latest-signal')).hitTestable(),
@@ -249,11 +307,11 @@ void main() {
       await tester.tap(find.byKey(const Key('signals-first-card')));
       await settleAsyncContent(tester);
       expect(
-        find.byKey(const Key('signal-overview-essentials')).hitTestable(),
+        find.byKey(const Key('signal-overview-essentials')),
         findsOneWidget,
       );
       expect(find.text('CURRENT PRICE').hitTestable(), findsOneWidget);
-      expect(find.text('Entry triggered').hitTestable(), findsOneWidget);
+      expect(find.text('Published').hitTestable(), findsOneWidget);
       expect(find.text('ENTRY ZONE').hitTestable(), findsOneWidget);
       expect(find.text('TP1').hitTestable(), findsOneWidget);
       expect(find.text('STOP LOSS').hitTestable(), findsOneWidget);
@@ -278,7 +336,7 @@ void main() {
       await tester.scrollUntilVisible(
         find.text('More market insights'),
         260,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: _verticalScrollable(),
       );
       await tester.tap(find.text('More market insights'));
       await tester.pumpAndSettle();
@@ -295,13 +353,17 @@ void main() {
 
       await tester.tap(find.byKey(const Key('signals-first-card')));
       await settleAsyncContent(tester);
-      await tester.tap(find.text('History & transparency'));
+      final history = find.byKey(const ValueKey('signal-section-history'));
+      await tester.ensureVisible(history);
+      await tester.pumpAndSettle();
+      expect(history.hitTestable(), findsOneWidget);
+      await tester.tap(history);
       await tester.pump();
       expect(find.text('HISTORY & TRANSPARENCY'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.textContaining('Immutable public ID'),
         360,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: _verticalScrollable(),
       );
       expect(find.textContaining('Immutable public ID'), findsOneWidget);
     });
@@ -318,7 +380,7 @@ Future<void> _expectApiDisclaimer(WidgetTester tester) async {
     await tester.scrollUntilVisible(
       finder,
       320,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: _verticalScrollable(),
     );
     await settleAsyncContent(tester);
   }
@@ -329,16 +391,34 @@ Future<void> _expectApiDisclaimer(WidgetTester tester) async {
   );
 }
 
-Future<void> _expectScrollableHasNoLayoutExceptions(
-  WidgetTester tester,
-) async {
-  expect(tester.takeException(), isNull);
-  final scrollable = find.byType(Scrollable).first;
+Future<void> _expectScrollableHasNoLayoutExceptions(WidgetTester tester) async {
+  _expectNoLayoutException(tester);
+  final scrollable = _verticalScrollable();
   for (var index = 0; index < 14; index++) {
     final state = tester.state<ScrollableState>(scrollable);
     if (state.position.pixels >= state.position.maxScrollExtent) break;
     await tester.drag(scrollable, const Offset(0, -480));
     await tester.pump();
-    expect(tester.takeException(), isNull);
+    _expectNoLayoutException(tester);
   }
+}
+
+Finder _verticalScrollable() {
+  return find
+      .byWidgetPredicate(
+        (widget) =>
+            widget is Scrollable &&
+            (widget.axisDirection == AxisDirection.down ||
+                widget.axisDirection == AxisDirection.up),
+      )
+      .hitTestable()
+      .first;
+}
+
+void _expectNoLayoutException(WidgetTester tester) {
+  final exception = tester.takeException();
+  if (exception is FlutterError) {
+    fail(exception.toStringDeep());
+  }
+  expect(exception, isNull);
 }

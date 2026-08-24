@@ -9,9 +9,9 @@ class DelegatingSignalsRepository implements SignalsRepository {
     required FixtureRepository fixtureRepository,
     required SignalsRepository apiRepository,
     required bool Function() useFixtures,
-  })  : _fixtureRepository = fixtureRepository,
-        _apiRepository = apiRepository,
-        _useFixtures = useFixtures;
+  }) : _fixtureRepository = fixtureRepository,
+       _apiRepository = apiRepository,
+       _useFixtures = useFixtures;
 
   final FixtureRepository _fixtureRepository;
   final SignalsRepository _apiRepository;
@@ -28,7 +28,9 @@ class DelegatingSignalsRepository implements SignalsRepository {
   }
 
   @override
-  Future<HomeData> fetchHome({FixtureScenario scenario = FixtureScenario.normal}) {
+  Future<HomeData> fetchHome({
+    FixtureScenario scenario = FixtureScenario.normal,
+  }) {
     return _active.fetchHome(scenario: scenario);
   }
 
@@ -81,6 +83,13 @@ class DelegatingSignalsRepository implements SignalsRepository {
     FixtureScenario scenario = FixtureScenario.normal,
   }) {
     return _active.fetchTickers(symbols, scenario: scenario);
+  }
+
+  @override
+  Future<List<Instrument>> fetchSupportedInstruments({
+    FixtureScenario scenario = FixtureScenario.normal,
+  }) {
+    return _active.fetchSupportedInstruments(scenario: scenario);
   }
 
   @override

@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 List<Override> testProviderOverrides({
   FixtureScenario scenario = FixtureScenario.normal,
   SignalCandleSeries? candleSeries,
+  HomeData? homeData,
 }) {
   return [
     marketDataStateProvider.overrideWith(
@@ -20,7 +21,7 @@ List<Override> testProviderOverrides({
       if (scenario == FixtureScenario.loading) {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       }
-      return buildFixtureHome(scenario: scenario);
+      return homeData ?? buildFixtureHome(scenario: scenario);
     }),
     performanceProvider.overrideWith((ref, range) async {
       if (scenario == FixtureScenario.error) {
@@ -28,7 +29,9 @@ List<Override> testProviderOverrides({
       }
       return buildFixturePerformance(range: range);
     }),
-    signalDetailProvider.overrideWith((ref, slug) async => fixtureSignalDetails[slug]),
+    signalDetailProvider.overrideWith(
+      (ref, slug) async => fixtureSignalDetails[slug],
+    ),
     signalCandlesProvider.overrideWith(
       (ref, slug) async =>
           candleSeries ?? buildFixtureSignalCandles(slug, scenario: scenario),
@@ -46,6 +49,9 @@ List<Override> testProviderOverrides({
       );
     }),
     legalContentProvider.overrideWith((ref) async => fixtureLegalContent),
+    supportedInstrumentsProvider.overrideWith(
+      (ref) async => fixtureSearchableInstruments,
+    ),
     watchlistMarketItemsProvider.overrideWith(
       (ref) async => List.of(fixtureWatchlist),
     ),

@@ -144,3 +144,14 @@ Stage 4 defects fixed during API verification: home ticker duplicate symbols; un
 - Onboarding, Home, Signals, Signal Detail, Performance, and the Settings legal section carry the notice. Public signal, performance, privacy, risk, and support pages carry it through the shared layout.
 - Existing crypto-risk disclosure and the API-served performance exclusions note remain in place. The store draft preserves the distinction between disclosure language and the functionality-based Play Console declaration.
 - Backend PHPUnit passes (96 tests: 92 passed, 4 skipped; 476 assertions). Backend Pint `--test` passes. Flutter/Dart commands were intentionally not run per owner instruction.
+
+## Simplicity correction pass (2026-08-24)
+
+- Kept commit `2721ff9` as the visual baseline; no new redesign was introduced.
+- Home and Signals cards now show one compact exchange, market type, and timeframe line, and expose market type/timeframe in their semantic labels.
+- Home renders the latest active signal plus at most two additional active signals before Market Pulse; the remaining feed stays behind `View all`.
+- Watchlist Add Pair now reads the backend-enabled, classified instrument catalogue from `GET /v1/markets/instruments`, with the last successful API response as its offline device-cache fallback. Fixture instruments remain limited to tests and explicit fixture mode.
+- Fresh actual-build screenshots for Home, Signals, Signal Detail Overview/Chart, Performance, Watchlist, Filters, and expanded market insights are stored under `img/evidence/correction-pass/` for exact 360x800 and 412x915 logical viewports.
+- Flutter analyze passes with no issues. The complete Flutter suite passes (41 tests), including focused overflow (2 tests) and accessibility (7 tests) runs.
+- Backend PHPUnit passes (98 tests: 94 passed, 4 skipped; 492 assertions). Backend Pint `--test` passes.
+- Release AAB smoke build passes at `apps/mobile/build/app/outputs/bundle/release/app-release.aab` (SHA-256 `73cff6307a0e8e0360c2eceddaea623e2491b984ee610d07717e6a9ea741230c`).

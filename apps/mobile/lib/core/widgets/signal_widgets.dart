@@ -22,12 +22,17 @@ class SignalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isLong = signal.direction == SignalDirection.long;
+    final marketType = signal.instrument.marketType?.label ?? 'Unclassified';
+    final metadata =
+        '${signal.instrument.exchange.toUpperCase()} · '
+        '${marketType.toUpperCase()} · ${signal.timeframe.toUpperCase()}';
     final directionTone = isLong ? BadgeTone.brand : BadgeTone.magenta;
     final statusTone = switch (signal.status) {
       SignalStatus.targetHit => BadgeTone.positive,
       SignalStatus.stopHit => BadgeTone.negative,
-      SignalStatus.expired || SignalStatus.cancelled || SignalStatus.ambiguous =>
-        BadgeTone.caution,
+      SignalStatus.expired ||
+      SignalStatus.cancelled ||
+      SignalStatus.ambiguous => BadgeTone.caution,
       _ => BadgeTone.brand,
     };
 
@@ -35,6 +40,7 @@ class SignalCard extends StatelessWidget {
       onTap: onTap,
       semanticLabel:
           '${signal.instrument.pairLabel}, ${signal.instrument.exchange}, '
+          'market type $marketType, timeframe ${signal.timeframe}, '
           '${signal.direction.label}, ${signal.status.label}, entry ${signal.entryZoneLabel}, '
           'nearest target ${signal.nearestTarget}, stop loss ${signal.stopLoss}, '
           'published ${formatRelativeAge(signal.publishedAt)}',
@@ -54,13 +60,15 @@ class SignalCard extends StatelessWidget {
                   children: [
                     Text(
                       signal.instrument.pairLabel,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontSize: 19,
-                          ),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.titleLarge?.copyWith(fontSize: 19),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      signal.instrument.exchange.toUpperCase(),
+                      metadata,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: AppColors.textMuted,
                         fontSize: 10,
@@ -83,12 +91,20 @@ class SignalCard extends StatelessWidget {
           const SizedBox(height: 9),
           Row(
             children: [
-              StatusBadge(
-                label: signal.status.label,
-                icon: _statusIcon(signal.status),
-                tone: statusTone,
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: StatusBadge(
+                      label: signal.status.label,
+                      icon: _statusIcon(signal.status),
+                      tone: statusTone,
+                    ),
+                  ),
+                ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               const Icon(Icons.schedule, size: 13, color: AppColors.textMuted),
               const SizedBox(width: 5),
               Flexible(
@@ -208,14 +224,14 @@ class _QuickSignalLevel extends StatelessWidget {
 }
 
 IconData _statusIcon(SignalStatus status) => switch (status) {
-      SignalStatus.published => Icons.radio_button_checked,
-      SignalStatus.entryTriggered => Icons.bolt_rounded,
-      SignalStatus.targetHit => Icons.check_circle_outline,
-      SignalStatus.stopHit => Icons.cancel_outlined,
-      SignalStatus.expired => Icons.timer_off_outlined,
-      SignalStatus.cancelled => Icons.remove_circle_outline,
-      SignalStatus.ambiguous => Icons.help_outline,
-    };
+  SignalStatus.published => Icons.radio_button_checked,
+  SignalStatus.entryTriggered => Icons.bolt_rounded,
+  SignalStatus.targetHit => Icons.check_circle_outline,
+  SignalStatus.stopHit => Icons.cancel_outlined,
+  SignalStatus.expired => Icons.timer_off_outlined,
+  SignalStatus.cancelled => Icons.remove_circle_outline,
+  SignalStatus.ambiguous => Icons.help_outline,
+};
 
 class TickerChip extends StatelessWidget {
   const TickerChip({super.key, required this.ticker, this.wide = false});
@@ -225,15 +241,19 @@ class TickerChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final movement = double.tryParse(ticker.changePercent24h.trim().replaceFirst('+', '')) ?? 0;
+    final movement =
+        double.tryParse(ticker.changePercent24h.trim().replaceFirst('+', '')) ??
+        0;
     final positive = movement > 0;
     final negative = movement < 0;
     final color = positive
         ? AppColors.positive
         : negative
-            ? AppColors.negative
-            : AppColors.textSecondary;
-    final movementLabel = movement == 0 ? ticker.changePercent24h : signedChangeLabel(ticker.changePercent24h);
+        ? AppColors.negative
+        : AppColors.textSecondary;
+    final movementLabel = movement == 0
+        ? ticker.changePercent24h
+        : signedChangeLabel(ticker.changePercent24h);
     final base = ticker.symbol.replaceAll('USDT', '');
     return Semantics(
       label:
@@ -290,8 +310,8 @@ class TickerChip extends StatelessWidget {
                   positive
                       ? Icons.arrow_upward_rounded
                       : negative
-                          ? Icons.arrow_downward_rounded
-                          : Icons.horizontal_rule_rounded,
+                      ? Icons.arrow_downward_rounded
+                      : Icons.horizontal_rule_rounded,
                   size: 14,
                   color: color,
                 ),
@@ -306,7 +326,11 @@ class TickerChip extends StatelessWidget {
                     child: Text(
                       '$movementLabel%',
                       maxLines: 1,
-                      style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 13),
+                      style: TextStyle(
+                        color: color,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ),
@@ -363,7 +387,10 @@ class OutcomeChip extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(outcome.pairLabel, style: Theme.of(context).textTheme.labelLarge),
+                Text(
+                  outcome.pairLabel,
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
                 const SizedBox(height: 3),
                 Text(
                   '${outcome.direction.label.toUpperCase()} · ${formatRelativeAge(outcome.closedAt)}',
@@ -380,14 +407,18 @@ class OutcomeChip extends StatelessWidget {
                 icon: outcome.outcome == SignalOutcome.win
                     ? Icons.arrow_upward_rounded
                     : outcome.outcome == SignalOutcome.loss
-                        ? Icons.arrow_downward_rounded
-                        : Icons.horizontal_rule,
+                    ? Icons.arrow_downward_rounded
+                    : Icons.horizontal_rule,
                 tone: tone,
               ),
               const SizedBox(height: 5),
               Text(
                 outcome.normalizedReturn,
-                style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w800),
+                style: TextStyle(
+                  color: color,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ],
           ),

@@ -16,7 +16,9 @@ class FixtureRepository implements SignalsRepository {
   }
 
   @override
-  Future<HomeData> fetchHome({FixtureScenario scenario = FixtureScenario.normal}) async {
+  Future<HomeData> fetchHome({
+    FixtureScenario scenario = FixtureScenario.normal,
+  }) async {
     await _simulateLatency(scenario);
     if (scenario == FixtureScenario.error) {
       throw Exception('Unable to load home data in fixture mode.');
@@ -94,19 +96,28 @@ class FixtureRepository implements SignalsRepository {
     final normalized = symbols.map((symbol) => symbol.toUpperCase()).toSet();
     return fixtureWatchlist
         .where((item) => normalized.contains(item.symbol))
-        .map(
-          (item) {
-            final instrument = fixtureSearchableInstruments.firstWhere(
-              (candidate) => candidate.symbol == item.symbol,
-            );
-            return Ticker(
-              marketSnapshot: fixtureMarketSnapshotFor(instrument),
-              changePercent24h: item.changePercent24h,
-              volume24h: item.volume24h,
-            );
-          },
-        )
+        .map((item) {
+          final instrument = fixtureSearchableInstruments.firstWhere(
+            (candidate) => candidate.symbol == item.symbol,
+          );
+          return Ticker(
+            marketSnapshot: fixtureMarketSnapshotFor(instrument),
+            changePercent24h: item.changePercent24h,
+            volume24h: item.volume24h,
+          );
+        })
         .toList(growable: false);
+  }
+
+  @override
+  Future<List<Instrument>> fetchSupportedInstruments({
+    FixtureScenario scenario = FixtureScenario.normal,
+  }) async {
+    await _simulateLatency(scenario);
+    if (scenario == FixtureScenario.error) {
+      throw Exception('Unable to load supported instruments.');
+    }
+    return fixtureSearchableInstruments;
   }
 
   @override

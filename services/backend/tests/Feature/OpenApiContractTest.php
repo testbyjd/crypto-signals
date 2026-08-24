@@ -111,6 +111,15 @@ class OpenApiContractTest extends TestCase
         );
     }
 
+    public function test_market_instruments_match_contract(): void
+    {
+        $this->assertMatchesContract(
+            'GET',
+            '/v1/markets/instruments',
+            $this->getJson('/v1/markets/instruments'),
+        );
+    }
+
     public function test_daily_brief_matches_contract(): void
     {
         $this->assertMatchesContract('GET', '/v1/content/daily-brief', $this->getJson('/v1/content/daily-brief'));

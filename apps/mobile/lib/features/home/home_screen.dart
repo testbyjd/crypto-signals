@@ -43,7 +43,9 @@ class HomeScreen extends ConsumerWidget {
         ),
         data: (home) {
           final activeSignals = [...home.activeSignals]
-            ..sort((left, right) => right.publishedAt.compareTo(left.publishedAt));
+            ..sort(
+              (left, right) => right.publishedAt.compareTo(left.publishedAt),
+            );
           return RefreshIndicator(
             color: AppColors.brandPrimary,
             onRefresh: () async => ref.invalidate(homeDataProvider),
@@ -75,7 +77,10 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   if (activeSignals.length > 1) ...[
                     const SectionHeader(title: 'More active signals'),
-                    ...activeSignals.skip(1).map(
+                    ...activeSignals
+                        .skip(1)
+                        .take(2)
+                        .map(
                           (signal) => Padding(
                             padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
                             child: SignalCard(
@@ -152,12 +157,12 @@ class _CompactMarketStrip extends StatelessWidget {
           final ticker = home.tickers[index - 1];
           final movement =
               double.tryParse(ticker.changePercent24h.replaceFirst('+', '')) ??
-                  0;
+              0;
           final color = movement > 0
               ? AppColors.positive
               : movement < 0
-                  ? AppColors.negative
-                  : AppColors.textSecondary;
+              ? AppColors.negative
+              : AppColors.textSecondary;
           final base = ticker.symbol.replaceAll('USDT', '');
           return _MarketStripTile(
             semanticLabel:
@@ -200,7 +205,7 @@ class _MarketStripTile extends StatelessWidget {
       container: true,
       child: Container(
         width: 158,
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(14),
@@ -362,15 +367,29 @@ class _TodayPerformance extends StatelessWidget {
           closed.month == reference.month &&
           closed.day == reference.day;
     });
-    final wins = today.where((item) => item.outcome == SignalOutcome.win).length;
-    final losses = today.where((item) => item.outcome == SignalOutcome.loss).length;
+    final wins = today
+        .where((item) => item.outcome == SignalOutcome.win)
+        .length;
+    final losses = today
+        .where((item) => item.outcome == SignalOutcome.loss)
+        .length;
     return AppCard(
       semanticLabel:
           "Today's performance, $wins wins, $losses losses, ${home.activeSignals.length} active signals",
       child: Row(
         children: [
-          _TodayMetric(label: 'WINS', value: wins, color: AppColors.positive, icon: Icons.arrow_upward),
-          _TodayMetric(label: 'LOSSES', value: losses, color: AppColors.negative, icon: Icons.arrow_downward),
+          _TodayMetric(
+            label: 'WINS',
+            value: wins,
+            color: AppColors.positive,
+            icon: Icons.arrow_upward,
+          ),
+          _TodayMetric(
+            label: 'LOSSES',
+            value: losses,
+            color: AppColors.negative,
+            icon: Icons.arrow_downward,
+          ),
           _TodayMetric(
             label: 'ACTIVE',
             value: home.activeSignals.length,
@@ -384,7 +403,12 @@ class _TodayPerformance extends StatelessWidget {
 }
 
 class _TodayMetric extends StatelessWidget {
-  const _TodayMetric({required this.label, required this.value, required this.color, required this.icon});
+  const _TodayMetric({
+    required this.label,
+    required this.value,
+    required this.color,
+    required this.icon,
+  });
   final String label;
   final int value;
   final Color color;
@@ -399,8 +423,22 @@ class _TodayMetric extends StatelessWidget {
           children: [
             Icon(icon, color: color, size: 18),
             const SizedBox(height: 5),
-            Text('$value', style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.w900)),
-            Text(label, style: const TextStyle(color: AppColors.textMuted, fontSize: 9, fontWeight: FontWeight.w800)),
+            Text(
+              '$value',
+              style: TextStyle(
+                color: color,
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 9,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ],
         ),
       ),

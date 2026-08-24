@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../data/fixtures/fixture_data.dart';
 import '../../data/models/enums.dart';
 import '../../data/models/models.dart';
 
@@ -19,12 +18,13 @@ final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
 
 final onboardingCompletedProvider =
     StateNotifierProvider<OnboardingNotifier, bool>((ref) {
-  final prefs = ref.watch(sharedPreferencesProvider);
-  return OnboardingNotifier(prefs);
-});
+      final prefs = ref.watch(sharedPreferencesProvider);
+      return OnboardingNotifier(prefs);
+    });
 
 class OnboardingNotifier extends StateNotifier<bool> {
-  OnboardingNotifier(this._prefs) : super(_prefs.getBool(_onboardingKey) ?? false);
+  OnboardingNotifier(this._prefs)
+    : super(_prefs.getBool(_onboardingKey) ?? false);
 
   final SharedPreferences _prefs;
 
@@ -41,9 +41,9 @@ class OnboardingNotifier extends StateNotifier<bool> {
 
 final fixtureScenarioProvider =
     StateNotifierProvider<FixtureScenarioNotifier, FixtureScenario>((ref) {
-  final prefs = ref.watch(sharedPreferencesProvider);
-  return FixtureScenarioNotifier(prefs);
-});
+      final prefs = ref.watch(sharedPreferencesProvider);
+      return FixtureScenarioNotifier(prefs);
+    });
 
 class FixtureScenarioNotifier extends StateNotifier<FixtureScenario> {
   FixtureScenarioNotifier(this._prefs) : super(_loadScenario(_prefs));
@@ -71,13 +71,13 @@ class FixtureScenarioNotifier extends StateNotifier<FixtureScenario> {
 
 final notificationsEnabledProvider =
     StateNotifierProvider<NotificationsEnabledNotifier, bool>((ref) {
-  final prefs = ref.watch(sharedPreferencesProvider);
-  return NotificationsEnabledNotifier(prefs);
-});
+      final prefs = ref.watch(sharedPreferencesProvider);
+      return NotificationsEnabledNotifier(prefs);
+    });
 
 class NotificationsEnabledNotifier extends StateNotifier<bool> {
   NotificationsEnabledNotifier(this._prefs)
-      : super(_prefs.getBool(_notificationsEnabledKey) ?? false);
+    : super(_prefs.getBool(_notificationsEnabledKey) ?? false);
 
   final SharedPreferences _prefs;
 
@@ -89,13 +89,13 @@ class NotificationsEnabledNotifier extends StateNotifier<bool> {
 
 final quietHoursEnabledProvider =
     StateNotifierProvider<QuietHoursEnabledNotifier, bool>((ref) {
-  final prefs = ref.watch(sharedPreferencesProvider);
-  return QuietHoursEnabledNotifier(prefs);
-});
+      final prefs = ref.watch(sharedPreferencesProvider);
+      return QuietHoursEnabledNotifier(prefs);
+    });
 
 class QuietHoursEnabledNotifier extends StateNotifier<bool> {
   QuietHoursEnabledNotifier(this._prefs)
-      : super(_prefs.getBool(_quietHoursEnabledKey) ?? false);
+    : super(_prefs.getBool(_quietHoursEnabledKey) ?? false);
 
   final SharedPreferences _prefs;
 
@@ -107,19 +107,19 @@ class QuietHoursEnabledNotifier extends StateNotifier<bool> {
 
 final quietHoursStartProvider =
     StateNotifierProvider<QuietHoursValueNotifier, String>((ref) {
-  final prefs = ref.watch(sharedPreferencesProvider);
-  return QuietHoursValueNotifier(prefs, _quietHoursStartKey, '22:00');
-});
+      final prefs = ref.watch(sharedPreferencesProvider);
+      return QuietHoursValueNotifier(prefs, _quietHoursStartKey, '22:00');
+    });
 
 final quietHoursEndProvider =
     StateNotifierProvider<QuietHoursValueNotifier, String>((ref) {
-  final prefs = ref.watch(sharedPreferencesProvider);
-  return QuietHoursValueNotifier(prefs, _quietHoursEndKey, '07:00');
-});
+      final prefs = ref.watch(sharedPreferencesProvider);
+      return QuietHoursValueNotifier(prefs, _quietHoursEndKey, '07:00');
+    });
 
 class QuietHoursValueNotifier extends StateNotifier<String> {
   QuietHoursValueNotifier(this._prefs, this._key, String defaultValue)
-      : super(_prefs.getString(_key) ?? defaultValue);
+    : super(_prefs.getString(_key) ?? defaultValue);
 
   final SharedPreferences _prefs;
   final String _key;
@@ -132,8 +132,8 @@ class QuietHoursValueNotifier extends StateNotifier<String> {
 
 final watchlistItemsStateProvider =
     StateNotifierProvider<WatchlistItemsNotifier, List<WatchlistItem>>((ref) {
-  return WatchlistItemsNotifier(List<WatchlistItem>.from(fixtureWatchlist));
-});
+      return WatchlistItemsNotifier(const []);
+    });
 
 class WatchlistItemsNotifier extends StateNotifier<List<WatchlistItem>> {
   WatchlistItemsNotifier(super.initial);
@@ -156,11 +156,7 @@ class WatchlistItemsNotifier extends StateNotifier<List<WatchlistItem>> {
     state = state.where((item) => item.symbol != symbol).toList();
   }
 
-  void updateAlert(
-    String symbol, {
-    bool? alertEnabled,
-    String? alertPrice,
-  }) {
+  void updateAlert(String symbol, {bool? alertEnabled, String? alertPrice}) {
     state = [
       for (final item in state)
         if (item.symbol == symbol)

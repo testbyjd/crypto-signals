@@ -61,8 +61,7 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
                   selected: direction,
                   options: SignalDirection.values,
                   label: (value) => value.label,
-                  onSelected: (value) =>
-                      setSheetState(() => direction = value),
+                  onSelected: (value) => setSheetState(() => direction = value),
                 ),
                 const SizedBox(height: 16),
                 _FilterSheetSection<RiskLevel>(
@@ -73,7 +72,10 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
                   onSelected: (value) => setSheetState(() => risk = value),
                 ),
                 const SizedBox(height: 22),
-                Row(
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 12,
+                  runSpacing: 8,
                   children: [
                     TextButton(
                       onPressed: () => setSheetState(() {
@@ -83,7 +85,6 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
                       }),
                       child: const Text('Clear all'),
                     ),
-                    const Spacer(),
                     FilledButton(
                       onPressed: () => Navigator.pop(
                         context,
@@ -146,9 +147,8 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
               developmentData: home.marketData.developmentData,
             ),
             loading: () => const SizedBox.shrink(),
-            error: (_, __) => const FreshnessBadge(
-              health: ServiceHealth.offline,
-            ),
+            error: (_, __) =>
+                const FreshnessBadge(health: ServiceHealth.offline),
           ),
           IconButton(
             tooltip: _searchExpanded ? 'Close search' : 'Search signals',
@@ -195,8 +195,7 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
                           icon: const Icon(Icons.close_rounded),
                         ),
                 ),
-                onChanged: (value) =>
-                    setState(() => _search = value.trim()),
+                onChanged: (value) => setState(() => _search = value.trim()),
               ),
             ),
           Padding(
@@ -236,10 +235,14 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
                         : 'Filters ($_activeFilterCount)',
                   ),
                 ),
-                const Spacer(),
-                Text(
-                  '${_statusLabel(_status)} · newest first',
-                  style: Theme.of(context).textTheme.bodySmall,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    '${_statusLabel(_status)} · newest first',
+                    maxLines: 2,
+                    textAlign: TextAlign.end,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ),
               ],
             ),
@@ -263,7 +266,8 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
                 }
                 return RefreshIndicator(
                   color: AppColors.brandPrimary,
-                  onRefresh: () async => ref.invalidate(signalsFeedProvider(filters)),
+                  onRefresh: () async =>
+                      ref.invalidate(signalsFeedProvider(filters)),
                   child: ListView.builder(
                     padding: const EdgeInsets.fromLTRB(18, 2, 18, 26),
                     itemCount: signals.length + 1,
@@ -297,17 +301,21 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
   }
 
   String _statusLabel(FeedFilterStatus status) => switch (status) {
-        FeedFilterStatus.active => 'Active',
-        FeedFilterStatus.closed => 'Closed',
-        FeedFilterStatus.all => 'All',
-      };
+    FeedFilterStatus.active => 'Active',
+    FeedFilterStatus.closed => 'Closed',
+    FeedFilterStatus.all => 'All',
+  };
 
   int get _activeFilterCount =>
       [_marketType, _direction, _risk].where((value) => value != null).length;
 }
 
 class _StatusTab extends StatelessWidget {
-  const _StatusTab({required this.label, required this.selected, required this.onTap});
+  const _StatusTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
   final String label;
   final bool selected;
   final VoidCallback onTap;
