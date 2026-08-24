@@ -8,6 +8,11 @@ final DateTime fixtureReferenceTime = DateTime.utc(2026, 8, 22, 8, 5);
 
 const String fixtureMarketProvider = 'mobile-fixture-development';
 
+/// Debug/test marker only. Release disclaimer wording always comes from a
+/// backend API response and is intentionally not duplicated in mobile code.
+const String fixtureFinancialDisclaimer =
+    'API-provided financial disclaimer fixture for surface tests.';
+
 const MarketDataState fixtureMarketDataState = MarketDataState(
   provider: fixtureMarketProvider,
   source: 'fixture',
@@ -200,6 +205,7 @@ final Map<String, SignalDetail> fixtureSignalDetails = {
       timeframe: fixtureSignalSummaries[0].timeframe,
     ),
     methodologyVersion: '1.0',
+    financialDisclaimer: fixtureFinancialDisclaimer,
     originalEntryMin: '61200.00',
     originalEntryMax: '61800.00',
     originalStopLoss: '59800.00',
@@ -227,6 +233,7 @@ final Map<String, SignalDetail> fixtureSignalDetails = {
       timeframe: fixtureSignalSummaries[1].timeframe,
     ),
     methodologyVersion: '1.0',
+    financialDisclaimer: fixtureFinancialDisclaimer,
     originalEntryMin: '3420.00',
     originalEntryMax: '3460.00',
     originalStopLoss: '3525.00',
@@ -253,6 +260,7 @@ final Map<String, SignalDetail> fixtureSignalDetails = {
       timeframe: fixtureSignalSummaries[2].timeframe,
     ),
     methodologyVersion: '1.0',
+    financialDisclaimer: fixtureFinancialDisclaimer,
     originalEntryMin: '178.50',
     originalEntryMax: '181.20',
     originalStopLoss: '172.00',
@@ -296,6 +304,7 @@ final Map<String, SignalDetail> fixtureSignalDetails = {
       timeframe: fixtureSignalSummaries[3].timeframe,
     ),
     methodologyVersion: '1.0',
+    financialDisclaimer: fixtureFinancialDisclaimer,
     originalEntryMin: '60500.00',
     originalEntryMax: '60800.00',
     originalStopLoss: '59200.00',
@@ -342,6 +351,7 @@ final Map<String, SignalDetail> fixtureSignalDetails = {
       timeframe: fixtureSignalSummaries[4].timeframe,
     ),
     methodologyVersion: '1.0',
+    financialDisclaimer: fixtureFinancialDisclaimer,
     originalEntryMin: '3180.00',
     originalEntryMax: '3220.00',
     originalStopLoss: '3080.00',
@@ -374,6 +384,7 @@ final Map<String, SignalDetail> fixtureSignalDetails = {
       timeframe: fixtureSignalSummaries[5].timeframe,
     ),
     methodologyVersion: '1.0',
+    financialDisclaimer: fixtureFinancialDisclaimer,
     originalEntryMin: '195.00',
     originalEntryMax: '198.00',
     originalStopLoss: '204.00',
@@ -621,6 +632,7 @@ const LegalContent fixtureLegalContent = LegalContent(
   methodologyUrl: 'https://example.com/performance',
   supportUrl: 'https://example.com/support',
   supportEmail: 'support@example.com',
+  financialDisclaimer: fixtureFinancialDisclaimer,
 );
 
 const int _fixtureMinimumCompletedSetups = 5;
@@ -795,6 +807,7 @@ PerformanceMetrics buildFixturePerformance({String range = '30d'}) {
     unclassifiedClosedCount: 0,
     methodologyVersion: '1.0',
     exclusionsNote: _performanceExclusionsNote,
+    financialDisclaimer: fixtureFinancialDisclaimer,
   );
 }
 

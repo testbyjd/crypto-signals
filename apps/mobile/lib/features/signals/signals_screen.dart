@@ -6,6 +6,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/providers/repository_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/financial_disclaimer_notice.dart';
 import '../../core/widgets/signal_widgets.dart';
 import '../../data/models/enums.dart';
 
@@ -176,9 +177,15 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
                   onRefresh: () async => ref.invalidate(signalsFeedProvider(filters)),
                   child: ListView.builder(
                     padding: const EdgeInsets.fromLTRB(18, 3, 18, 26),
-                    itemCount: signals.length + 1,
+                    itemCount: signals.length + 2,
                     itemBuilder: (context, index) {
                       if (index == 0) {
+                        return const Padding(
+                          padding: EdgeInsets.only(bottom: 12),
+                          child: ApiFinancialDisclaimerNotice(),
+                        );
+                      }
+                      if (index == 1) {
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 10),
                           child: Row(
@@ -201,7 +208,7 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
                           ),
                         );
                       }
-                      final signal = signals[index - 1];
+                      final signal = signals[index - 2];
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 11),
                         child: SignalCard(

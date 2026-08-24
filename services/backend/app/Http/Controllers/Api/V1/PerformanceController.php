@@ -7,6 +7,7 @@ use App\Domain\Performance\PerformanceAggregator;
 use App\Domain\Performance\SignalOutcomeClassifier;
 use App\Http\Controllers\Controller;
 use App\Models\Signal;
+use App\Support\FinancialDisclaimer;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -60,6 +61,7 @@ class PerformanceController extends Controller
             $this->aggregatePayload($spot, $aggregator),
             $this->aggregatePayload($futures, $aggregator),
         ];
+        $payload['financialDisclaimer'] = FinancialDisclaimer::TEXT;
 
         return response()->json([
             'data' => $payload,

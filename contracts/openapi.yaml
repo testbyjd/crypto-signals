@@ -878,6 +878,7 @@ components:
             - rationale
             - events
             - methodologyVersion
+            - financialDisclaimer
           properties:
             targets:
               type: array
@@ -898,6 +899,9 @@ components:
                 $ref: '#/components/schemas/SignalEvent'
             methodologyVersion:
               type: string
+            financialDisclaimer:
+              type: string
+              description: Canonical API-served notice explaining that published setups are general information, not personalised investment advice.
     PriceRange:
       type: object
       required: [min, max]
@@ -949,6 +953,7 @@ components:
                 - unclassifiedPublishedCount
                 - unclassifiedClosedCount
                 - marketTypeSegments
+                - financialDisclaimer
               properties:
                 unclassifiedPublishedCount:
                   type: integer
@@ -965,6 +970,9 @@ components:
                   description: Canonical SPOT and FUTURES aggregates for the requested range.
                   items:
                     $ref: '#/components/schemas/PerformanceAggregate'
+                financialDisclaimer:
+                  type: string
+                  description: Canonical API-served notice explaining that performance and setups are not personalised investment advice.
         meta:
           $ref: '#/components/schemas/Meta'
     PerformanceAggregate:
@@ -1220,6 +1228,7 @@ components:
             - supportEmail
             - publicSignalBaseUrl
             - performanceUrl
+            - financialDisclaimer
           properties:
             privacyPolicyUrl:
               type: string
@@ -1233,6 +1242,9 @@ components:
               type: string
             performanceUrl:
               type: string
+            financialDisclaimer:
+              type: string
+              description: Canonical wording to render on mobile legal, onboarding, feed, and other advice-sensitive surfaces.
         meta:
           $ref: '#/components/schemas/Meta'
     InstallationRegisterRequest:

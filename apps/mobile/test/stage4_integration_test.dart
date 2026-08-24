@@ -8,6 +8,7 @@ void main() {
     test('maps performance exclusions note from API payload', () {
       const note =
           'Headline performance is calculated without leverage. Fees excluded.';
+      const disclaimer = 'Backend-provided disclaimer test value.';
       final metrics = mapPerformanceMetrics({
         'range': '30d',
         'sampleSize': 3,
@@ -92,9 +93,11 @@ void main() {
         ],
         'methodologyVersion': '1.0',
         'exclusionsNote': note,
+        'financialDisclaimer': disclaimer,
       });
 
       expect(metrics.exclusionsNote, note);
+      expect(metrics.financialDisclaimer, disclaimer);
       expect(metrics.closedRecords, hasLength(2));
       expect(metrics.returnRecords, hasLength(2));
       expect(metrics.closedRecords.first.marketType, MarketType.spot);
@@ -102,6 +105,45 @@ void main() {
       expect(metrics.marketTypeSegments.first.minimumCompletedSetups, 5);
       expect(metrics.marketTypeSegments.first.sufficientData, isFalse);
       expect(metrics.marketTypeSegments.first.closedRecords, hasLength(1));
+    });
+
+    test('maps the canonical disclaimer from legal content', () {
+      const disclaimer = 'Backend-provided disclaimer test value.';
+      final legal = mapLegalContent({
+        'privacyPolicyUrl': 'https://example.com/privacy',
+        'riskDisclosureUrl': 'https://example.com/risk',
+        'performanceUrl': 'https://example.com/performance',
+        'supportUrl': 'https://example.com/support',
+        'supportEmail': 'support@example.com',
+        'financialDisclaimer': disclaimer,
+      });
+
+      expect(legal.financialDisclaimer, disclaimer);
+    });
+
+    test('maps the canonical disclaimer from signal detail', () {
+      const disclaimer = 'Backend-provided disclaimer test value.';
+      final detail = mapSignalDetail({
+        'id': 'signal-id',
+        'slug': 'btc-usdt-test',
+        'instrument': {
+          'symbol': 'BTCUSDT',
+          'exchange': 'Binance',
+          'marketType': 'SPOT',
+        },
+        'direction': 'LONG',
+        'status': 'ACTIVE_NOT_TRIGGERED',
+        'entryZone': {'min': '60000.00', 'max': '61000.00'},
+        'stopLoss': '59000.00',
+        'nearestTarget': '63000.00',
+        'riskLevel': 'MEDIUM',
+        'timeframe': '4H',
+        'publishedAt': '2026-08-22T08:00:00Z',
+        'expiresAt': '2026-08-24T08:00:00Z',
+        'financialDisclaimer': disclaimer,
+      });
+
+      expect(detail.financialDisclaimer, disclaimer);
     });
 
     test('does not fabricate a missing performance market type', () {

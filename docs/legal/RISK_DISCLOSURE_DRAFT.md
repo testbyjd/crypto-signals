@@ -6,6 +6,10 @@
 
 Crypto assets are highly volatile and speculative. Prices may move rapidly, liquidity may disappear, and you may lose part or all of the money you choose to risk.
 
+## No personalised investment advice
+
+Impax24 is not a financial adviser and provides no personalised investment advice. Nothing in the app is a recommendation to buy or sell any asset for any particular person. Published setups are general market information and educational analysis, not tailored to anyone's circumstances, objectives or risk tolerance. No adviser or fiduciary relationship is created by using the app. You are solely responsible for your own decisions and should seek independent professional advice. Past performance does not predict future results.
+
 The App provides market information, alerts, and structured trade setups for educational and informational purposes. It does not:
 
 - guarantee profits, accuracy, or future performance

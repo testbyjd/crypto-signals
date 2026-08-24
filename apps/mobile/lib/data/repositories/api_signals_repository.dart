@@ -3,7 +3,6 @@ import 'package:dio/dio.dart';
 import '../../core/networking/api_client.dart';
 import '../api/api_mappers.dart';
 import '../db/app_database.dart';
-import '../fixtures/fixture_data.dart';
 import '../models/enums.dart';
 import '../models/models.dart';
 import 'signals_repository.dart';
@@ -235,7 +234,10 @@ class ApiSignalsRepository implements SignalsRepository {
       }
       final cached = await _database.readEntry(_legalCacheKey);
       if (cached == null) {
-        return fixtureLegalContent;
+        throw ApiException(
+          'Unable to load the required legal content while offline.',
+          cause: error,
+        );
       }
       return mapLegalContent(unwrapData(cached));
     }

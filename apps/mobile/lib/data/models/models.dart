@@ -109,6 +109,7 @@ class SignalDetail {
     required this.revisions,
     required this.marketSnapshot,
     required this.methodologyVersion,
+    required this.financialDisclaimer,
     required this.originalEntryMin,
     required this.originalEntryMax,
     required this.originalStopLoss,
@@ -123,6 +124,7 @@ class SignalDetail {
   String get currentPrice => marketSnapshot.price;
   DateTime get priceUpdatedAt => marketSnapshot.asOf;
   final String methodologyVersion;
+  final String financialDisclaimer;
   final String originalEntryMin;
   final String originalEntryMax;
   final String originalStopLoss;
@@ -136,6 +138,7 @@ class SignalDetail {
       revisions: revisions,
       marketSnapshot: snapshot,
       methodologyVersion: methodologyVersion,
+      financialDisclaimer: financialDisclaimer,
       originalEntryMin: originalEntryMin,
       originalEntryMax: originalEntryMax,
       originalStopLoss: originalStopLoss,
@@ -455,6 +458,7 @@ class PerformanceMetrics {
     required this.unclassifiedClosedCount,
     required this.methodologyVersion,
     required this.exclusionsNote,
+    required this.financialDisclaimer,
   });
 
   final String rangeLabel;
@@ -484,6 +488,7 @@ class PerformanceMetrics {
       closedRecords.take(5).toList(growable: false);
   final String methodologyVersion;
   final String exclusionsNote;
+  final String financialDisclaimer;
 }
 
 class WatchlistItem {
@@ -558,6 +563,7 @@ class LegalContent {
     required this.methodologyUrl,
     required this.supportUrl,
     required this.supportEmail,
+    required this.financialDisclaimer,
   });
 
   final String privacyPolicyUrl;
@@ -565,4 +571,5 @@ class LegalContent {
   final String methodologyUrl;
   final String supportUrl;
   final String supportEmail;
+  final String financialDisclaimer;
 }

@@ -21,4 +21,9 @@
             <p>No performance snapshot published yet.</p>
         @endif
     </div>
+
+    <div class="card">
+        <h2>Methodology and exclusions</h2>
+        <p>{{ $exclusionsNote }}</p>
+    </div>
 @endsection

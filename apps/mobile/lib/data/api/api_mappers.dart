@@ -259,6 +259,7 @@ SignalDetail mapSignalDetail(Map<String, dynamic> json) {
       fallbackAsOf: fallbackAsOf,
     ),
     methodologyVersion: json['methodologyVersion'] as String? ?? '1.0',
+    financialDisclaimer: json['financialDisclaimer'] as String? ?? '',
     originalEntryMin: summary.entryMin,
     originalEntryMax: summary.entryMax,
     originalStopLoss: summary.stopLoss,
@@ -560,6 +561,7 @@ PerformanceMetrics mapPerformanceMetrics(
         json['unclassifiedClosedCount'] as int? ?? 0,
     methodologyVersion: json['methodologyVersion'] as String? ?? '1.0',
     exclusionsNote: json['exclusionsNote'] as String? ?? '',
+    financialDisclaimer: json['financialDisclaimer'] as String? ?? '',
   );
 }
 
@@ -570,6 +572,7 @@ LegalContent mapLegalContent(Map<String, dynamic> json) {
     methodologyUrl: json['performanceUrl'] as String? ?? '',
     supportUrl: json['supportUrl'] as String? ?? '',
     supportEmail: json['supportEmail'] as String? ?? '[SUPPORT EMAIL]',
+    financialDisclaimer: json['financialDisclaimer'] as String? ?? '',
   );
 }
 

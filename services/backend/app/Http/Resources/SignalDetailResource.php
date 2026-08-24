@@ -6,6 +6,7 @@ use App\Domain\Market\Contracts\CanonicalMarketSnapshot;
 use App\Models\Signal;
 use App\Models\SignalEvent;
 use App\Models\SignalTarget;
+use App\Support\FinancialDisclaimer;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -67,6 +68,7 @@ class SignalDetailResource extends JsonResource
                 'reason' => $event->reason,
             ])->values(),
             'methodologyVersion' => $this->methodology_version,
+            'financialDisclaimer' => FinancialDisclaimer::TEXT,
         ];
     }
 

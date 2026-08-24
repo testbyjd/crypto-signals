@@ -6,6 +6,7 @@ import '../../core/providers/repository_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/financial_disclaimer_notice.dart';
 import '../../core/widgets/setup_chart.dart';
 import '../../core/widgets/signal_widgets.dart';
 import '../../data/models/enums.dart';
@@ -78,6 +79,10 @@ class HomeScreen extends ConsumerWidget {
                     child: TickerChip(ticker: home.tickers[index]),
                   ),
                 ),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(18, 14, 18, 0),
+                child: ApiFinancialDisclaimerNotice(),
               ),
               if (home.activeSignals.isNotEmpty) ...[
                 SectionHeader(

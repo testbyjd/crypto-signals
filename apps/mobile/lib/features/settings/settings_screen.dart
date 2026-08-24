@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/config/app_config.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/providers/repository_providers.dart';
+import '../../core/widgets/financial_disclaimer_notice.dart';
 import '../../data/models/enums.dart';
 import '../../data/repositories/signals_repository.dart';
 import 'legal_document_screen.dart';
@@ -142,6 +143,10 @@ class SettingsScreen extends ConsumerWidget {
             onTap: dataDeleted ? null : () => _confirmDeleteData(context, ref),
           ),
           const _SectionTitle('Legal & support'),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: ApiFinancialDisclaimerNotice(),
+          ),
           legalAsync.when(
             loading: () => const ListTile(title: Text('Loading legal links...')),
             error: (_, __) => const ListTile(title: Text('Legal links unavailable offline')),

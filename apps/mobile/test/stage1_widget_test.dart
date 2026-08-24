@@ -2,7 +2,9 @@ import 'package:crypto_signals/app/app.dart';
 import 'package:crypto_signals/core/providers/app_providers.dart';
 import 'package:crypto_signals/core/theme/app_theme.dart';
 import 'package:crypto_signals/core/widgets/metric_charts.dart';
+import 'package:crypto_signals/core/widgets/financial_disclaimer_notice.dart';
 import 'package:crypto_signals/core/widgets/signal_widgets.dart';
+import 'package:crypto_signals/data/fixtures/fixture_data.dart';
 import 'package:crypto_signals/data/models/enums.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,6 +50,13 @@ void main() {
       await pumpTestApp(tester, onboardingCompleted: false);
       expect(find.textContaining('Timestamped setups'), findsOneWidget);
       expect(find.text('Continue'), findsOneWidget);
+
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      await _expectApiDisclaimer(tester);
     });
 
     testWidgets('bottom navigation reaches major tabs', (tester) async {
@@ -57,16 +66,19 @@ void main() {
       expect(find.textContaining('DEVELOPMENT DATA'), findsOneWidget);
       expect(find.textContaining('DEV · LIVE'), findsOneWidget);
       expect(find.text('LIVE'), findsNothing);
+      await _expectApiDisclaimer(tester);
 
       await tester.tap(find.byIcon(Icons.list_alt_outlined));
       await settleAsyncContent(tester);
       expect(find.textContaining('Search pair'), findsOneWidget);
       expect(find.textContaining('DEVELOPMENT DATA'), findsOneWidget);
+      await _expectApiDisclaimer(tester);
 
       await tester.tap(find.byIcon(Icons.insights_outlined));
       await settleAsyncContent(tester);
       expect(find.text('Triggered signals'), findsOneWidget);
       expect(find.byType(PerformanceCurve), findsOneWidget);
+      await _expectApiDisclaimer(tester);
       await tester.scrollUntilVisible(
         find.byType(OutcomeBar),
         260,
@@ -82,6 +94,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.settings_outlined));
       await settleAsyncContent(tester);
       expect(find.text('Delete device data'), findsOneWidget);
+      await _expectApiDisclaimer(tester);
     });
 
     testWidgets('signal detail opens from signals feed', (tester) async {
@@ -182,6 +195,27 @@ void main() {
       );
     }
   });
+}
+
+Future<void> _expectApiDisclaimer(WidgetTester tester) async {
+  // The notice renders once the legal content provider resolves; asserting
+  // before that catches the loading card instead.
+  await settleAsyncContent(tester);
+  final finder = find.byType(FinancialDisclaimerNotice);
+  if (finder.evaluate().isEmpty) {
+    // The notice sits low in a lazy list, so it is not built until scrolled to.
+    await tester.scrollUntilVisible(
+      finder,
+      320,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await settleAsyncContent(tester);
+  }
+  expect(finder, findsOneWidget);
+  expect(
+    tester.widget<FinancialDisclaimerNotice>(finder).disclaimer,
+    fixtureFinancialDisclaimer,
+  );
 }
 
 Future<void> _expectScrollableHasNoLayoutExceptions(

@@ -38,6 +38,8 @@ Update this file as work is completed. Keep entries short and factual.
 - Firebase push is optional in dev (`FIREBASE_ENABLED=false` default); placeholder config templates are committed, real owner config is gitignored.
 - Release signing uses `apps/mobile/android/key.properties` when present; otherwise debug keystore for local AAB smoke only.
 - No accounts, ads, billing, wallet, exchange connection, or auto trading in V1.
+- Owner position: Impax24 is not a financial adviser and provides no personalised investment advice. Published setups remain truthfully described as general market information and educational analysis, not person-specific recommendations.
+- The no-personalised-advice disclosure does not settle the Google Play Financial Features declaration; that declaration remains functionality-based and must be answered truthfully at submission.
 - Human review occurs at owner-only blockers and the final release candidate, not every stage.
 
 ## Active blockers
@@ -134,3 +136,11 @@ Stage 4 defects fixed during API verification: home ticker duplicate symbols; un
 - All four ranges now rebuild `ALL`, `SPOT`, and `FUTURES` snapshots, including all-time segment snapshots.
 - The mobile Performance screen uses the API segment contract for a compact Spot/Futures comparison and preserves explicit semantic win/loss labels at the 1.6x app text-scale clamp.
 - Backend PHPUnit passes (73 tests: 70 passed, 3 skipped; 305 assertions). Backend Pint `--test` passes. Flutter/Dart commands were intentionally not run per owner instruction.
+
+## Financial disclaimer pass (2026-08-24)
+
+- Added one canonical backend disclaimer covering adviser status, non-personalised analysis, person-specific recommendations, adviser/fiduciary relationships, user responsibility, independent professional advice, and past performance.
+- The legal-content, signal-detail, and performance APIs serve the canonical wording; mobile advice-sensitive surfaces render those API values without embedding the release wording in mobile code.
+- Onboarding, Home, Signals, Signal Detail, Performance, and the Settings legal section carry the notice. Public signal, performance, privacy, risk, and support pages carry it through the shared layout.
+- Existing crypto-risk disclosure and the API-served performance exclusions note remain in place. The store draft preserves the distinction between disclosure language and the functionality-based Play Console declaration.
+- Backend PHPUnit passes (96 tests: 92 passed, 4 skipped; 476 assertions). Backend Pint `--test` passes. Flutter/Dart commands were intentionally not run per owner instruction.

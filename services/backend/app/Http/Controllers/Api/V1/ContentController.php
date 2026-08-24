@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\DailyBrief;
+use App\Support\FinancialDisclaimer;
 use App\Support\LegalUrls;
 use Illuminate\Http\JsonResponse;
 
@@ -40,6 +41,7 @@ class ContentController extends Controller
                 'supportEmail' => LegalUrls::supportEmail(),
                 'publicSignalBaseUrl' => LegalUrls::publicSignalBase(),
                 'performanceUrl' => LegalUrls::performance(),
+                'financialDisclaimer' => FinancialDisclaimer::TEXT,
             ],
             'meta' => [
                 'serverTime' => now()->utc()->toIso8601String(),

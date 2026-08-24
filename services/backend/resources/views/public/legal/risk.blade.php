@@ -9,6 +9,9 @@
 
         <p>Crypto assets are highly volatile and speculative. Prices may move rapidly, liquidity may disappear, and you may lose part or all of the money you choose to risk.</p>
 
+        <h2>No personalised investment advice</h2>
+        <p>{{ \App\Support\FinancialDisclaimer::TEXT }}</p>
+
         <p>The App provides market information, alerts, and structured trade setups for educational and informational purposes. It does not:</p>
         <ul>
             <li>guarantee profits, accuracy, or future performance</li>

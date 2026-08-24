@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Http\Controllers\Api\V1\PerformanceController;
 use App\Http\Controllers\Controller;
 use App\Models\PerformanceSnapshot;
 use Illuminate\View\View;
@@ -15,6 +16,9 @@ class PublicPerformanceController extends Controller
             ->where('market_type_filter', 'ALL')
             ->first();
 
-        return view('public.performance', compact('snapshot'));
+        return view('public.performance', [
+            'snapshot' => $snapshot,
+            'exclusionsNote' => PerformanceController::EXCLUSIONS_NOTE,
+        ]);
     }
 }

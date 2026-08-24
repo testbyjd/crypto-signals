@@ -2,8 +2,10 @@ import 'package:crypto_signals/core/providers/app_providers.dart';
 import 'package:crypto_signals/core/theme/app_theme.dart';
 import 'package:crypto_signals/core/widgets/common_widgets.dart';
 import 'package:crypto_signals/core/widgets/candlestick_chart.dart';
+import 'package:crypto_signals/core/widgets/financial_disclaimer_notice.dart';
 import 'package:crypto_signals/data/models/enums.dart';
 import 'package:crypto_signals/data/models/models.dart';
+import 'package:crypto_signals/data/fixtures/fixture_data.dart';
 import 'package:crypto_signals/features/signals/signal_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -45,6 +47,12 @@ void main() {
     expect(find.text('BTC/USDT'), findsOneWidget);
     expect(find.byType(CandlestickChart), findsOneWidget);
     expect(find.text('DEVELOPMENT CANDLES'), findsOneWidget);
+    final disclaimer = find.byType(FinancialDisclaimerNotice);
+    expect(disclaimer, findsOneWidget);
+    expect(
+      tester.widget<FinancialDisclaimerNotice>(disclaimer).disclaimer,
+      fixtureFinancialDisclaimer,
+    );
     await tester.scrollUntilVisible(
       find.text('Rationale'),
       120,

@@ -6,6 +6,7 @@ import '../core/providers/app_providers.dart';
 import '../core/providers/repository_providers.dart';
 import '../core/theme/app_theme.dart';
 import '../core/widgets/common_widgets.dart';
+import '../core/widgets/financial_disclaimer_notice.dart';
 import '../data/fixtures/fixture_data.dart';
 import '../data/models/enums.dart';
 import '../data/repositories/signals_repository.dart';
@@ -122,25 +123,36 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     onPageChanged: (index) => setState(() => _page = index),
                     itemBuilder: (context, index) {
                       final page = _pages[index];
-                      return Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(page.icon, size: 72, color: AppColors.brandPrimary),
-                            const SizedBox(height: 24),
-                            Text(
-                              page.title,
-                              style: Theme.of(context).textTheme.headlineSmall,
-                              textAlign: TextAlign.center,
+                      return LayoutBuilder(
+                        builder: (context, constraints) => SingleChildScrollView(
+                          padding: const EdgeInsets.all(24),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: constraints.maxHeight - 48,
                             ),
-                            const SizedBox(height: 16),
-                            Text(
-                              page.body,
-                              style: Theme.of(context).textTheme.bodyLarge,
-                              textAlign: TextAlign.center,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(page.icon, size: 72, color: AppColors.brandPrimary),
+                                const SizedBox(height: 24),
+                                Text(
+                                  page.title,
+                                  style: Theme.of(context).textTheme.headlineSmall,
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  page.body,
+                                  style: Theme.of(context).textTheme.bodyLarge,
+                                  textAlign: TextAlign.center,
+                                ),
+                                if (index == _pages.length - 1) ...[
+                                  const SizedBox(height: 18),
+                                  const ApiFinancialDisclaimerNotice(),
+                                ],
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       );
                     },

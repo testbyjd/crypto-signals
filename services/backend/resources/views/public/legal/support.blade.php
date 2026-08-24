@@ -19,6 +19,7 @@
         <p>In the Android app, open <strong>Settings → Data and privacy → Delete device data</strong> to remove the server-side installation record, notification token, and preferences, and to clear local cache and watchlist data.</p>
 
         <h2>What we do not provide</h2>
-        <p>This App does not execute trades, hold funds, connect exchange accounts, process payments, or provide personalized investment advice.</p>
+        <p>{{ \App\Support\FinancialDisclaimer::TEXT }}</p>
+        <p>The App also does not execute trades, hold funds, connect exchange accounts, or process payments.</p>
     </div>
 @endsection

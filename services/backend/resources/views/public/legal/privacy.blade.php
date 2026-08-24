@@ -64,6 +64,7 @@
         <p>The App is intended for adults aged 18 and older and is not directed to children.</p>
 
         <h2>9. Financial information and trading</h2>
+        <p>{{ \App\Support\FinancialDisclaimer::TEXT }}</p>
         <p>The App does not request exchange login credentials, wallet private keys, deposit information, or payment-card information. It does not execute trades or hold user funds.</p>
 
         <h2>10. Contact</h2>

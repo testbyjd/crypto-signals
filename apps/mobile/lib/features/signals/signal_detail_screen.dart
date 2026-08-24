@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/candlestick_chart.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/financial_disclaimer_notice.dart';
 import '../../core/widgets/setup_chart.dart';
 import '../../data/models/enums.dart';
 import '../../data/models/models.dart';
@@ -99,6 +100,10 @@ class SignalDetailScreen extends ConsumerWidget {
                 _SignalHero(
                   detail: reconciledDetail,
                   hasCurrentSnapshot: hasCurrentSnapshot,
+                ),
+                const SizedBox(height: 14),
+                FinancialDisclaimerNotice(
+                  disclaimer: reconciledDetail.financialDisclaimer,
                 ),
                 const SectionHeader(title: 'Setup levels'),
                 AppCard(

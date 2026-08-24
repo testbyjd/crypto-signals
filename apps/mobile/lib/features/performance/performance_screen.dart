@@ -6,6 +6,7 @@ import '../../core/providers/repository_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/financial_disclaimer_notice.dart';
 import '../../core/widgets/metric_charts.dart';
 import '../../core/widgets/setup_chart.dart';
 import '../../core/widgets/signal_widgets.dart';
@@ -76,6 +77,10 @@ class _PerformanceScreenState extends ConsumerState<PerformanceScreen> {
               _RangeSelector(
                 selected: _range,
                 onSelected: (value) => setState(() => _range = value),
+              ),
+              const SizedBox(height: 14),
+              FinancialDisclaimerNotice(
+                disclaimer: metrics.financialDisclaimer,
               ),
               const SizedBox(height: 14),
               _RecordHeader(metrics: metrics),
